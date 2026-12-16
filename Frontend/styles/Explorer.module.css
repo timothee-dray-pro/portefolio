@@ -4,7 +4,7 @@
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  background-color: #ffffff;
+  background-color: var(--surface);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -15,7 +15,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-bottom: 1px solid #e6e8ec;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -27,14 +27,14 @@
   height: 32px;
   border: none;
   border-radius: 8px;
-  background-color: #f0f2f5;
-  color: #4a5163;
+  background-color: var(--surface-3);
+  color: var(--text-2);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .backButton:hover:not(:disabled) {
-  background-color: #e4e7ec;
+  background-color: var(--surface-hover);
 }
 
 .backButton:disabled {
@@ -45,10 +45,10 @@
 .pathBar {
   flex: 1;
   padding: 7px 12px;
-  background-color: #f5f6f8;
+  background-color: var(--surface-2);
   border-radius: 8px;
   font-size: 13px;
-  color: #4a5163;
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -72,8 +72,8 @@
 .saveBar {
   flex-shrink: 0;
   padding: 12px;
-  border-top: 1px solid #e6e8ec;
-  background-color: #fafbfc;
+  border-top: 1px solid var(--border);
+  background-color: var(--surface-2);
 }
 
 .saveRow {
@@ -82,10 +82,12 @@
 }
 
 .nameInput {
+  background-color: var(--surface);
+  color: var(--text);
   flex: 1;
   min-width: 0;
   padding: 9px 12px;
-  border: 1px solid #d4d8de;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -94,14 +96,14 @@
 }
 
 .nameInput:focus {
-  border-color: #2f6fdb;
+  border-color: var(--accent);
 }
 
 .saveButton {
   padding: 9px 20px;
   border: none;
   border-radius: 8px;
-  background-color: #2f6fdb;
+  background-color: var(--accent);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -110,7 +112,7 @@
 }
 
 .saveButton:hover:not(:disabled) {
-  background-color: #265fc0;
+  background-color: var(--accent-hover);
 }
 
 .saveButton:disabled {
@@ -120,21 +122,21 @@
 
 .error {
   margin: 0 0 8px 0;
-  color: #e5484d;
+  color: var(--danger);
   font-size: 13px;
 }
 
 /* Dossier survolé pendant un glisser-déposer */
 .dropTarget {
   border-radius: 8px;
-  background-color: #e3edfb;
-  outline: 2px dashed #2f6fdb;
+  background-color: var(--accent-soft);
+  outline: 2px dashed var(--accent);
   outline-offset: -2px;
 }
 
 .backDropTarget {
-  background-color: #d3e3fb;
-  outline: 2px dashed #2f6fdb;
+  background-color: var(--accent-soft-hover);
+  outline: 2px dashed var(--accent);
   outline-offset: -2px;
 }
 
@@ -145,7 +147,7 @@
   padding: 8px 14px;
   border: none;
   border-radius: 8px;
-  background-color: #2f6fdb;
+  background-color: var(--accent);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -157,7 +159,7 @@
 }
 
 .newFolderButton:hover {
-  background-color: #265fc0;
+  background-color: var(--accent-hover);
 }
 
 .deleteButton {
@@ -167,7 +169,7 @@
   padding: 8px 14px;
   border: none;
   border-radius: 8px;
-  background-color: #e5484d;
+  background-color: var(--danger);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -179,7 +181,7 @@
 }
 
 .deleteButton:hover:not(:disabled) {
-  background-color: #cc3b40;
+  background-color: var(--danger-hover);
 }
 
 .deleteButton:disabled {
@@ -190,7 +192,7 @@
 /* Entrée sélectionnée (simple clic) */
 .selected {
   border-radius: 8px;
-  background-color: #dbeafe;
-  outline: 1px solid #2f6fdb;
+  background-color: var(--accent-soft);
+  outline: 1px solid var(--accent);
   outline-offset: -1px;
 }

@@ -175,15 +175,20 @@
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
 }
 
-.modeButton:hover {
+.modeButton:hover:not(:disabled) {
   background-color: #f2f6ff;
   transform: translateY(-2px);
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
 }
 
-.modeButton:active {
+.modeButton:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+}
+
+.modeButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .modeLabel {

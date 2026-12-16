@@ -21,7 +21,10 @@ export type WindowKind =
   | "calculator"
   | "explorer"
   | "notepad"
-  | "powerfour";
+  | "powerfour"
+  | "morpion"
+  | "settings"
+  | "portfolio";
 
 // Props génériques passées au composant de la fenêtre
 export type WindowProps = Record<string, unknown>;
@@ -34,6 +37,8 @@ export interface OpenWindow {
   color: string;
   minWidth: number;
   minHeight: number;
+  width?: number; // taille d'ouverture (par défaut : la taille minimale)
+  height?: number;
   minimized: boolean; // fenêtre réduite dans la barre (mais toujours ouverte)
   props?: WindowProps; // paramètres passés au composant (ex: initialPath)
 }
@@ -43,6 +48,7 @@ interface WindowManagerStore {
   openWindow: (win: Omit<OpenWindow, "windowId" | "minimized">) => string; // retourne le windowId créé
   closeWindow: (windowId: string) => void;
   setMinimized: (windowId: string, minimized: boolean) => void;
+  setWindowProps: (windowId: string, props: WindowProps) => void;
 }
 
 // Génère un id de fenêtre unique (doublons autorisés)
@@ -71,6 +77,15 @@ export const useWindowManager = create<WindowManagerStore>((set) => ({
     set((state) => ({
       windows: state.windows.map((w) =>
         w.windowId === windowId ? { ...w, minimized } : w,
+      ),
+    })),
+
+  // Remplace les props d'une fenêtre déjà ouverte (ex : le menu Démarrer
+  // demande au Portfolio ouvert d'afficher un projet précis).
+  setWindowProps: (windowId, props) =>
+    set((state) => ({
+      windows: state.windows.map((w) =>
+        w.windowId === windowId ? { ...w, props } : w,
       ),
     })),
 }));

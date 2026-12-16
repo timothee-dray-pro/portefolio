@@ -6,33 +6,40 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
-  faTerminal,
   faXmark,
   faMinus,
   faWindowRestore,
-  faBomb,
-  faCalculator,
-  faFolderOpen,
-  faNoteSticky,
-  faCircle,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useWindowStore } from "../Data/WindowsStore";
 import { useWindowManager } from "../Data/WindowManagerStore";
 import { motion, AnimatePresence } from "framer-motion";
+import { resolveAppIcon } from "./icons";
 
-// Table de correspondance icône -> FontAwesome : constante pure, aucune raison
-// d'être un state (elle ne change jamais et ne déclenche aucun re-render).
-const iconTranslator: Record<string, IconDefinition> = {
-  mine: faBomb,
-  shell: faTerminal,
-  calculator: faCalculator,
-  explorer: faFolderOpen,
-  notepad: faNoteSticky,
-  powerfour: faCircle,
-};
+// Hauteur de la barre des tâches (la fenêtre ne doit pas passer dessous)
+const TASKBAR_HEIGHT = 50;
+// Décalage en cascade entre deux fenêtres ouvertes successivement
+const CASCADE_STEP = 24;
+
+// Largeur réservée à la première colonne d'icônes du bureau
+// (grille centrée : marge de 70 px au plus + case de 110 px).
+const DESKTOP_ICON_GUTTER = 180;
+
+// Position d'ouverture : centrée, décalée en cascade selon le nombre de
+// fenêtres déjà ouvertes, et toujours contenue dans l'écran. Quand la
+// place le permet, la fenêtre laisse visible la colonne d'icônes.
+function getInitialPosition(width: number, height: number) {
+  const offset = useWindowStore.getState().windows.length * CASCADE_STEP;
+  const maxX = Math.max(0, window.innerWidth - width);
+  const maxY = Math.max(0, window.innerHeight - TASKBAR_HEIGHT - height);
+  const minX = maxX >= DESKTOP_ICON_GUTTER ? DESKTOP_ICON_GUTTER : 0;
+
+  return {
+    x: Math.min(Math.max(minX, maxX / 2 - 60) + offset, maxX),
+    y: Math.min(Math.max(0, maxY / 2 - 40 + offset), maxY),
+  };
+}
 
 function Window({
   id,
@@ -46,6 +53,7 @@ function Window({
   icon,
   color,
   minimized = false,
+  padded = true,
 }: {
   id: string;
   children: ReactNode;
@@ -58,12 +66,24 @@ function Window({
   icon: string;
   color: string;
   minimized?: boolean;
+  padded?: boolean; // marge intérieure autour du contenu (false : bord à bord)
 }) {
-  const [x, setX] = useState<number>(200);
-  const [y, setY] = useState<number>(100);
+  // Taille d'ouverture demandée, réduite si l'écran est plus petit
+  // (sans descendre sous la taille minimale de l'app).
+  const [initial] = useState(() => {
+    const width = Math.max(minWidth, Math.min(w, window.innerWidth - 20));
+    const height = Math.max(
+      minHeight,
+      Math.min(h, window.innerHeight - TASKBAR_HEIGHT - 20),
+    );
+    return { width, height, ...getInitialPosition(width, height) };
+  });
+
+  const [x, setX] = useState<number>(initial.x);
+  const [y, setY] = useState<number>(initial.y);
   const [z, setZ] = useState<number>(2);
-  const [height, setHeight] = useState<number>(h);
-  const [width, setWidth] = useState<number>(w);
+  const [height, setHeight] = useState<number>(initial.height);
+  const [width, setWidth] = useState<number>(initial.width);
   const [isInBigScreen, setIsInBigScreen] = useState<boolean>(false);
   const [oldWidth, setOldWidth] = useState<number>(0);
   const [oldHeight, setOldHeight] = useState<number>(0);
@@ -103,7 +123,8 @@ function Window({
     const dy = e.clientY - drag.current.startMouseY;
 
     setX(drag.current.startWindowX + dx);
-    setY(drag.current.startWindowY + dy);
+    // La barre de titre ne peut pas sortir par le haut de l'écran
+    setY(Math.max(0, drag.current.startWindowY + dy));
   }, []);
 
   const removeListener = useCallback((): void => {
@@ -220,8 +241,6 @@ function Window({
   // Le cleanup rend le composant sûr en StrictMode (double montage en dev).
   useEffect(() => {
     addWindow(id);
-    setX((prevX) => prevX + windows.length * 20);
-    setY((prevY) => prevY + windows.length * 20);
 
     return () => {
       removeWindow(id);
@@ -241,6 +260,27 @@ function Window({
   useEffect(() => {
     setZ(getIndexById(id));
   }, [windows]);
+
+  // Plein écran (zone du bureau, au-dessus de la barre des tâches)
+  const maximize = (): void => {
+    setOldWidth(width);
+    setOldHeight(height);
+    setOldX(x);
+    setOldY(y);
+    setX(5);
+    setY(5);
+    setHeight(window.innerHeight - TASKBAR_HEIGHT - 10);
+    setWidth(window.innerWidth - 10);
+    setIsInBigScreen(true);
+  };
+
+  const restoreSize = (): void => {
+    setHeight(oldHeight);
+    setWidth(oldWidth);
+    setX(oldX);
+    setY(oldY);
+    setIsInBigScreen(false);
+  };
 
   // Cible de l'animation de minimisation : milieu horizontal, tout en bas
   // (vers la barre des tâches). On réduit et on descend.
@@ -334,13 +374,18 @@ function Window({
             }
           }}
         >
-          <div onPointerDown={MoveWindow} className={styles.header}>
+          <div
+            onPointerDown={MoveWindow}
+            onDoubleClick={isInBigScreen ? restoreSize : maximize}
+            className={styles.header}
+          >
             <div>
               <FontAwesomeIcon
-                style={{ color: color }}
-                icon={iconTranslator[icon]}
+                style={{ color: `var(--window-header-icon, ${color})` }}
+                icon={resolveAppIcon(icon)}
+                className={styles.appIcon}
               />
-              <p>{name}</p>
+              <p className={styles.title}>{name}</p>
             </div>
             <div style={{ gap: "0px" }}>
               {/* Minimiser : la fenêtre se réduit vers la barre mais reste
@@ -351,36 +396,23 @@ function Window({
                 className={styles.icon}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setMinimized(id, true)}
+                title="Réduire"
               />
               {isInBigScreen ? (
                 <FontAwesomeIcon
                   icon={faWindowRestore}
                   className={styles.icon}
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => {
-                    setHeight(oldHeight);
-                    setWidth(oldWidth);
-                    setX(oldX);
-                    setY(oldY);
-                    setIsInBigScreen(false);
-                  }}
+                  onClick={restoreSize}
+                  title="Restaurer"
                 />
               ) : (
                 <div
                   className={styles.icon}
                   style={{ height: "52px" }}
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => {
-                    setOldWidth(width);
-                    setOldHeight(height);
-                    setOldX(x);
-                    setOldY(y);
-                    setX(5);
-                    setY(5);
-                    setHeight(window.innerHeight - 60);
-                    setWidth(window.innerWidth - 10);
-                    setIsInBigScreen(true);
-                  }}
+                  onClick={maximize}
+                  title="Agrandir"
                 >
                   <div
                     style={{
@@ -403,17 +435,14 @@ function Window({
                   }, 200);
                 }}
                 icon={faXmark}
-                className={styles.icon}
+                className={`${styles.icon} ${styles.closeIcon}`}
+                title="Fermer"
               />
             </div>
           </div>
           <div
-            style={{
-              height: `calc(100% - 52px)`,
-              padding: "8px",
-              boxSizing: "border-box",
-              overflow: "hidden",
-            }}
+            className={styles.body}
+            style={{ padding: padded ? "8px" : 0 }}
           >
             {children}
           </div>

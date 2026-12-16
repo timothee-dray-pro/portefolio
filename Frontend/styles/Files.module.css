@@ -52,7 +52,7 @@
 }
 
 .explorerItem:hover {
-  background-color: #f0f4fb;
+  background-color: var(--accent-soft);
 }
 
 /* Réutilise .icon et .text existants du composant File.
@@ -66,6 +66,6 @@
   font-size: 12px;
   text-align: center;
   word-break: break-word;
-  color: #2b303b;
+  color: var(--text);
   text-shadow: none;
 }

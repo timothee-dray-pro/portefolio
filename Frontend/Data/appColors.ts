@@ -14,6 +14,10 @@ export const APP_COLORS: Record<string, string> = {
   Calculator: "#2f6fdb",
   Explorer: "#F5C24B",
   PowerFour: "#ffd500",
+  Morpion: "#7c3aed",
+  Settings: "#6b7280",
+  Portfolio: "#2f6fdb",
+  Notepad: "#5B9BD5",
 };
 
 // Couleurs par défaut selon le type d'entrée (dossier / fichier simple)

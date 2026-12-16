@@ -4,7 +4,7 @@
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  background-color: #ffffff;
+  background-color: var(--surface);
   font-family: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -16,20 +16,20 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  border-bottom: 1px solid #e6e8ec;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .filePath {
   font-size: 13px;
-  color: #4a5163;
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .savedFlash {
-  color: #2e9e5b;
+  color: var(--success);
   font-weight: 600;
 }
 
@@ -46,7 +46,7 @@
   padding: 7px 14px;
   border: none;
   border-radius: 8px;
-  background-color: #2f6fdb;
+  background-color: var(--accent);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -56,15 +56,15 @@
 }
 
 .saveButton:hover {
-  background-color: #265fc0;
+  background-color: var(--accent-hover);
 }
 
 .saveAsButton {
   padding: 7px 14px;
   border: none;
   border-radius: 8px;
-  background-color: #eef0f3;
-  color: #4a5163;
+  background-color: var(--surface-3);
+  color: var(--text-2);
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
@@ -73,7 +73,7 @@
 }
 
 .saveAsButton:hover {
-  background-color: #e4e7ec;
+  background-color: var(--surface-hover);
 }
 
 /* ---------- Zone d'écriture ---------- */
@@ -90,6 +90,6 @@
   font-family: "Consolas", "Cascadia Code", monospace;
   font-size: 14px;
   line-height: 1.6;
-  color: #1f2430;
-  background-color: #ffffff;
+  color: var(--text);
+  background-color: var(--surface);
 }

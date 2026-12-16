@@ -15,7 +15,6 @@ import {
   getFile,
   getFilesByParent,
   getFullPath,
-  getSettings,
   createFile,
   createFolder,
   deleteEntry,
@@ -26,6 +25,8 @@ import {
 import { resolveEntryColor } from "../../Data/appColors";
 import { useFileSystemStore } from "../../Data/FileSystemStore";
 import { useWindowManager } from "../../Data/WindowManagerStore";
+import { useSettingsStore } from "../../Data/SettingsStore";
+import { launchApp } from "../../Data/apps";
 
 // Mode sauvegarde : props fournies uniquement quand l'explorateur est
 // ouvert depuis "Enregistrer sous" du bloc-notes.
@@ -45,7 +46,7 @@ function Explorer({
 }) {
   const [currentPath, setCurrentPath] = useState<string>(initialPath);
   const [entries, setEntries] = useState<FileEntry[]>([]);
-  const [username, setUsername] = useState<string | null>(null);
+  const username = useSettingsStore((s) => s.username);
 
   // Map appId -> { icon, component } (résolu depuis le store "apps"),
   // car FileEntry ne stocke que appId, pas l'icône ni le composant.
@@ -74,11 +75,6 @@ function Explorer({
   // et ouvrir un Notepad quand on double-clique un fichier
   const closeWindow = useWindowManager((s) => s.closeWindow);
   const openWindow = useWindowManager((s) => s.openWindow);
-
-  // Charge le username une fois
-  useEffect(() => {
-    getSettings().then((s) => setUsername(s.username));
-  }, []);
 
   // Recharge le contenu du dossier courant
   const loadEntries = useCallback(async () => {
@@ -143,7 +139,12 @@ function Explorer({
         },
       });
     }
-    // app -> rien depuis l'explorateur
+
+    // App -> on la lance, comme depuis le bureau
+    if (entry.type === "app" && entry.appId) {
+      const app = await getApp(entry.appId);
+      if (app) launchApp(app);
+    }
   };
 
   // Suppression de l'entrée sélectionnée (récursive, directe)

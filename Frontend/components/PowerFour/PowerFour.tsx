@@ -14,6 +14,7 @@ import {
   startGameNetwork,
   finishGameNetwork,
   playMoveNetwork,
+  ONLINE_AVAILABLE,
 } from "./networkClient";
 
 // Hex d'une couleur (1 = jaune, 2 = rouge)
@@ -522,13 +523,18 @@ function PowerFour() {
 
         <button
           className={styles.modeButton}
+          disabled={!ONLINE_AVAILABLE}
           onClick={() => {
             setOnlineView("lobby");
             setScreen("online");
           }}
         >
           <span className={styles.modeLabel}>En ligne</span>
-          <span className={styles.modeHint}>contre un autre joueur</span>
+          <span className={styles.modeHint}>
+            {ONLINE_AVAILABLE
+              ? "contre un autre joueur"
+              : "serveur de jeu non hébergé sur ce site"}
+          </span>
         </button>
       </div>
     </div>

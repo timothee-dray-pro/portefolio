@@ -1,0 +1,208 @@
+.menu {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  margin-left: -300px; /* centré (largeur 600px) sans gêner l'animation */
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  max-width: calc(100vw - 20px);
+  max-height: min(620px, calc(100vh - 80px));
+  border-radius: 14px;
+  border: 1px solid var(--flyout-border);
+  background-color: var(--flyout-bg);
+  backdrop-filter: blur(24px);
+  box-shadow: var(--flyout-shadow);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.searchBar {
+  position: relative;
+  margin: 22px 28px 10px;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 11px 14px 11px 40px;
+  border: 1px solid var(--border-strong);
+  border-bottom: 2px solid var(--accent);
+  border-radius: 999px;
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.body {
+  flex: 1;
+  min-height: 160px;
+  overflow-y: auto;
+  padding: 4px 28px 18px;
+}
+
+.groupTitle {
+  margin: 14px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.appGrid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.appTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.appTile:hover,
+.appTile:focus-visible,
+.resultRow:hover,
+.resultRow:focus-visible {
+  background-color: var(--taskbar-hover);
+  outline: none;
+}
+
+.appIcon {
+  font-size: 26px;
+}
+
+.appName {
+  width: 100%;
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resultList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resultIcon {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.resultText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.resultName {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.resultDesc {
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty {
+  margin: 28px 0;
+  color: var(--text-3);
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 28px;
+  border-top: 1px solid var(--flyout-border);
+  background-color: var(--surface-2);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.userAvatar,
+.userInitial {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.userAvatar {
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+.userInitial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.footerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.footerButton:hover {
+  background-color: var(--taskbar-hover);
+  color: var(--text);
+}

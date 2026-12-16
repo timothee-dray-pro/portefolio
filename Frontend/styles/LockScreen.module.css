@@ -1,0 +1,170 @@
+.lockScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  overflow: hidden;
+  cursor: default;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.2);
+  transition:
+    background-color 0.4s ease,
+    backdrop-filter 0.4s ease;
+}
+
+.veilBlur {
+  background-color: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(22px);
+}
+
+/* ---------- Heure / date ---------- */
+
+.clock {
+  position: relative;
+  text-align: center;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+  margin-bottom: 12vh;
+}
+
+.time {
+  margin: 0;
+  font-size: clamp(64px, 11vw, 128px);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.date {
+  margin: 12px 0 0;
+  font-size: clamp(18px, 2.4vw, 26px);
+  font-weight: 500;
+}
+
+.hint {
+  margin: 48px 0 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 14px;
+}
+
+/* ---------- Connexion ---------- */
+
+.login {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(420px, calc(100vw - 40px));
+  text-align: center;
+}
+
+.avatar {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  border: 4px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.name {
+  margin: 18px 0 0;
+  font-size: 28px;
+  font-weight: 650;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.field {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  margin-top: 26px;
+}
+
+.input {
+  width: 100%;
+  padding: 12px 52px 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 2px solid #ffffff;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.input::placeholder {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.input:focus {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+.submit {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.submit:hover {
+  background-color: rgba(255, 255, 255, 0.32);
+}
+
+.error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffd1d1;
+}
+
+.passwordHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 360px;
+  margin-top: 22px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  background-color: rgba(0, 0, 0, 0.25);
+  color: rgba(255, 255, 255, 0.92);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+
+.passwordHint:hover {
+  background-color: rgba(0, 0, 0, 0.38);
+}
+
+.passwordHint svg {
+  margin-top: 3px;
+}

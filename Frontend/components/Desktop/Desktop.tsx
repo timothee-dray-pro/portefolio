@@ -11,6 +11,9 @@ import Calculator from "../Calculator/Calculator";
 import Explorer from "../Explorer/Explorer";
 import Notepad from "../NotePad/NotePad";
 import PowerFour from "../PowerFour/PowerFour";
+import Morpion from "../Morpion/Morpion";
+import Settings from "../Settings/Settings";
+import Portfolio from "../Portfolio/Portfolio";
 import Modal from "../Modal/Modal";
 import {
   AppEntry,
@@ -19,10 +22,10 @@ import {
   getFile,
   getFilesByParent,
   initializeFileSystem,
-  Debug,
   getDesktopPositions,
   setDesktopPosition,
   deleteEntry,
+  DEFAULT_APP_ORDER,
 } from "../../Data/indexeddb";
 import { APP_COLORS, resolveEntryColor } from "../../Data/appColors";
 import { useFileSystemStore } from "../../Data/FileSystemStore";
@@ -31,6 +34,9 @@ import {
   WindowKind,
   WindowProps,
 } from "../../Data/WindowManagerStore";
+import { launchApp } from "../../Data/apps";
+import { useSettingsStore } from "../../Data/SettingsStore";
+import { resolveWallpaper } from "../../Data/wallpapers";
 
 const DROPPABLE_SIZE = 110;
 
@@ -75,20 +81,27 @@ function renderWindowContent(
       );
     case "powerfour":
       return <PowerFour />;
+    case "morpion":
+      return <Morpion />;
+    case "settings":
+      return <Settings />;
+    case "portfolio":
+      return (
+        <Portfolio
+          {...(props as {
+            section?: string;
+            projectId?: string;
+            nonce?: number;
+          })}
+        />
+      );
     default:
       return null;
   }
 }
 
-// Mapping nom de composant d'app (DB) -> kind du window manager
-const COMPONENT_TO_KIND: Record<string, WindowKind> = {
-  Minesweeper: "minesweeper",
-  Shell: "shell",
-  Calculator: "calculator",
-  Explorer: "explorer",
-  Notepad: "notepad",
-  PowerFour: "powerfour",
-};
+// Apps affichées bord à bord (sans marge intérieure dans la fenêtre)
+const EDGE_TO_EDGE: WindowKind[] = ["portfolio", "settings", "morpion"];
 
 // Un item affiché sur le bureau (icône)
 type DesktopItem = {
@@ -113,6 +126,9 @@ function Desktop() {
   const openWindow = useWindowManager((s) => s.openWindow);
   const closeWindow = useWindowManager((s) => s.closeWindow);
 
+  // Fond d'écran choisi dans les Paramètres (mis à jour en direct)
+  const wallpaper = useSettingsStore((s) => s.wallpaper);
+
   // Confirmation de suppression via la corbeille : { path, name } ou null
   const [trashTarget, setTrashTarget] = useState<{
     path: string;
@@ -129,6 +145,12 @@ function Desktop() {
     await initializeFileSystem();
 
     const desktopFiles: FileEntry[] = await getFilesByParent("desktop/");
+    // Les apps d'abord, dans l'ordre par défaut (Portfolio en tête), puis le reste
+    const rank = (entry: FileEntry): number => {
+      const index = entry.appId ? DEFAULT_APP_ORDER.indexOf(entry.appId) : -1;
+      return index === -1 ? DEFAULT_APP_ORDER.length : index;
+    };
+    desktopFiles.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     const savedPositions = await getDesktopPositions();
 
     // Ensemble des positions déjà occupées (par les positions sauvegardées)
@@ -139,10 +161,12 @@ function Desktop() {
     const columns = Math.floor((window.innerWidth - 30) / DROPPABLE_SIZE);
     const rows = Math.floor((window.innerHeight - 50) / DROPPABLE_SIZE);
 
-    // Première case réellement libre, balayée ligne par ligne (gauche -> droite)
+    // Première case réellement libre, balayée colonne par colonne
+    // (de haut en bas, comme sous Windows) : les icônes restent visibles
+    // à gauche même quand une fenêtre est ouverte au centre.
     const getFreePosition = (): string => {
-      for (let i = 0; i < rows; i++) {
-        for (let j = 0; j < columns; j++) {
+      for (let j = 0; j < columns; j++) {
+        for (let i = 0; i < rows; i++) {
           const pos = `grid_${i}-${j}`;
           if (!usedPositions.has(pos)) {
             usedPositions.add(pos);
@@ -257,17 +281,7 @@ function Desktop() {
       const app = await getApp(item.appId);
       if (!app) return;
 
-      const kind = COMPONENT_TO_KIND[app.component];
-      if (!kind) return;
-
-      openWindow({
-        kind,
-        title: app.name,
-        icon: app.icon,
-        color: APP_COLORS[app.component] ?? "black",
-        minWidth: app.config.minWidth ?? app.config.width,
-        minHeight: app.config.minHeight ?? app.config.height,
-      });
+      launchApp(app); // double-clic : toujours une nouvelle fenêtre
     } else if (item.type === "folder") {
       // Ouvre un Explorateur sur ce dossier (titre fixe "Explorateur")
       openWindow({
@@ -300,27 +314,10 @@ function Desktop() {
   };
 
   return (
-    <div className={styles.container}>
-      <button
-        onClick={async () => {
-          await Debug();
-          window.location.reload();
-        }}
-        style={{
-          position: "absolute",
-          top: 8,
-          right: 8,
-          zIndex: 9999,
-          padding: "6px 12px",
-          background: "red",
-          color: "white",
-          border: "none",
-          borderRadius: 4,
-          cursor: "pointer",
-        }}
-      >
-        DEBUG
-      </button>
+    <div
+      className={styles.container}
+      style={{ background: resolveWallpaper(wallpaper) }}
+    >
 
       <DragDropProvider
         onDragEnd={(event) => {
@@ -431,11 +428,12 @@ function Desktop() {
             name={win.title}
             color={win.color}
             icon={win.icon}
-            w={win.minWidth}
-            h={win.minHeight}
+            w={win.width ?? win.minWidth}
+            h={win.height ?? win.minHeight}
             minHeight={win.minHeight}
             minWidth={win.minWidth}
             minimized={win.minimized}
+            padded={!EDGE_TO_EDGE.includes(win.kind)}
           >
             {renderWindowContent(win.kind, win.windowId, win.props)}
           </Window>

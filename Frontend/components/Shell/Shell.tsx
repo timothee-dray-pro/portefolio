@@ -2,10 +2,10 @@ import style from "../../styles/Shell.module.css";
 import { useEffect, useRef, useState } from "react";
 import {
   FileEntry,
+  getAllApps,
   getFilesByParent,
   getFile,
   getFullPath,
-  getSettings,
   createFile,
   createFolder,
   deleteEntry,
@@ -15,6 +15,9 @@ import {
   parentExists,
 } from "../../Data/indexeddb";
 import { useFileSystemStore } from "../../Data/FileSystemStore";
+import { useSettingsStore } from "../../Data/SettingsStore";
+import { launchApp, openPortfolio } from "../../Data/apps";
+import { PROFILE, PROJECTS, SKILLS } from "../../Data/portfolioData";
 
 // Couleurs d'affichage par type d'entrée dans le terminal
 const TYPE_COLORS: Record<FileEntry["type"], string> = {
@@ -44,9 +47,26 @@ const plain = (text: string, color = "#CCCCCC"): OutputLine => [
   { text, color },
 ];
 
+// Palette du terminal (mêmes teintes que help / ls)
+const CYAN = "#4FC3F7";
+const GREEN = "#81C784";
+const GREY = "#CCCCCC";
+const DIM = "#8A8F98";
+const YELLOW = "#F5C24B";
+
+// Ligne vide (espace insécable : une ligne sans texte ne prendrait aucune hauteur)
+const BLANK: OutputLine = [{ text: "\u00a0", color: GREY }];
+
+// Normalise un nom pour comparer sans casse ni accents ("Paramètres" = "parametres")
+const normalize = (text: string): string =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
 function Shell() {
   const [currentPath, setCurrentPath] = useState<string>("/"); // path relatif interne
-  const [username, setUsername] = useState<string | null>(null);
+  const username = useSettingsStore((s) => s.username);
   const [history, setHistory] = useState<HistoryLine[]>([]);
   const [input, setInput] = useState<string>("");
 
@@ -57,13 +77,6 @@ function Shell() {
 
   // Prompt affiché (avec nom d'utilisateur, jamais le path brut)
   const prompt = getFullPath(currentPath, username);
-
-  // Charge le username au montage
-  useEffect(() => {
-    getSettings().then((settings) => {
-      setUsername(settings.username);
-    });
-  }, []);
 
   // Autoscroll vers le bas à chaque nouvelle ligne
   useEffect(() => {
@@ -181,6 +194,7 @@ function Shell() {
       ["help", "", "Affiche la liste des commandes"],
       ["projects", "", "Affiche mes projets"],
       ["skills", "", "Affiche mes compétences"],
+      ["open", "<app|projet>", "Ouvre une application ou un projet (ex : open portfolio)"],
     ];
 
     return commands.map(([name, arg, desc]) => {
@@ -405,6 +419,112 @@ function Shell() {
   };
 
   // ============================================================
+  // Commande : whoami  (utilisateur courant + carte de visite)
+  // ============================================================
+  const handleWhoami = (): OutputLine[] => [
+    plain(username ?? "invité", GREEN),
+    BLANK,
+    [
+      { text: PROFILE.fullName, color: CYAN },
+      { text: "  —  " + PROFILE.role, color: GREY },
+    ],
+    plain(PROFILE.availabilityDetail, GREY),
+    plain(PROFILE.availability + " · " + PROFILE.location, GREY),
+    BLANK,
+    [
+      { text: "e-mail    ", color: DIM },
+      { text: PROFILE.email, color: YELLOW },
+    ],
+    [
+      { text: "tél.      ", color: DIM },
+      { text: PROFILE.phone, color: YELLOW },
+    ],
+    [
+      { text: "github    ", color: DIM },
+      { text: PROFILE.github, color: YELLOW },
+    ],
+    ...(PROFILE.linkedin
+      ? [[
+          { text: "linkedin  ", color: DIM },
+          { text: decodeURI(PROFILE.linkedin), color: YELLOW },
+        ]]
+      : []),
+    BLANK,
+    plain("Alternance recherchée", CYAN),
+    ...PROFILE.alternance.map((item) => [
+      { text: ("  " + item.label).padEnd(17), color: DIM },
+      { text: item.value, color: GREY },
+    ]),
+  ];
+
+  // ============================================================
+  // Commande : projects  (liste des projets du portfolio)
+  // ============================================================
+  const handleProjects = (): OutputLine[] => {
+    const lines: OutputLine[] = [];
+
+    PROJECTS.forEach((project) => {
+      lines.push([
+        { text: project.id.padEnd(15, " "), color: CYAN },
+        { text: project.name, color: GREEN },
+        { text: "  ·  " + project.period, color: DIM },
+      ]);
+      lines.push(plain("               " + project.tagline, GREY));
+    });
+
+    lines.push(BLANK);
+    lines.push([
+      { text: "Détails : ", color: DIM },
+      { text: "cat /documents/projets/<id>.txt", color: YELLOW },
+      { text: "  ou  ", color: DIM },
+      { text: "open <id>", color: YELLOW },
+    ]);
+
+    return lines;
+  };
+
+  // ============================================================
+  // Commande : skills  (compétences par domaine)
+  // ============================================================
+  const handleSkills = (): OutputLine[] =>
+    SKILLS.flatMap((group) => [
+      plain(group.title, CYAN),
+      plain("  " + group.items.join(" · "), GREY),
+    ]);
+
+  // ============================================================
+  // Commande : open  (lance une app, ou le Portfolio sur un projet)
+  // ============================================================
+  const handleOpen = async (
+    arg: string | undefined,
+  ): Promise<OutputLine[]> => {
+    if (!arg) return [plain("open : nom d'application ou de projet requis.")];
+
+    const wanted = normalize(arg);
+
+    const apps = await getAllApps();
+    const app = apps.find(
+      (a) => normalize(a.id) === wanted || normalize(a.name) === wanted,
+    );
+    if (app) {
+      launchApp(app);
+      return [plain(`Ouverture de ${app.name}…`, DIM)];
+    }
+
+    const project = PROJECTS.find(
+      (p) => p.id === wanted || normalize(p.name) === wanted,
+    );
+    if (project) {
+      openPortfolio({ section: "projects", projectId: project.id });
+      return [plain(`Ouverture du projet ${project.name}…`, DIM)];
+    }
+
+    return [
+      plain(`open : « ${arg} » ne correspond à aucune application ni aucun projet.`),
+    ];
+  };
+
+  // ============================================================
   // Dispatcher de commandes
   // ============================================================
   const runCommand = async (raw: string): Promise<OutputLine[]> => {
@@ -441,7 +561,17 @@ function Shell() {
       case "mv":
         return handleMv(args);
 
-      // Les autres commandes (cat, whoami, projects, skills) seront ajoutées ici
+      case "whoami":
+        return handleWhoami();
+
+      case "projects":
+        return handleProjects();
+
+      case "skills":
+        return handleSkills();
+
+      case "open":
+        return handleOpen(args.join(" ") || undefined);
 
       default:
         return [plain(`'${command}' n'est pas reconnu en tant que commande.`)];

@@ -1,14 +1,11 @@
 import styles from "../../styles/NotePad.module.css";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFloppyDisk } from "@fortawesome/free-solid-svg-icons";
-import {
-  getFullPath,
-  getSettings,
-  updateFileContent,
-} from "../../Data/indexeddb";
+import { getFullPath, updateFileContent } from "../../Data/indexeddb";
 import { useWindowManager } from "../../Data/WindowManagerStore";
 import { useFileSystemStore } from "../../Data/FileSystemStore";
+import { useSettingsStore } from "../../Data/SettingsStore";
 
 function Notepad({
   initialContent = "",
@@ -20,17 +17,13 @@ function Notepad({
   const [content, setContent] = useState<string>(initialContent);
   // Chemin du fichier associé (undefined = nouveau fichier jamais sauvegardé)
   const [path, setPath] = useState<string | undefined>(initialPath);
-  const [username, setUsername] = useState<string | null>(null);
+  const username = useSettingsStore((s) => s.username);
   const [savedFlash, setSavedFlash] = useState<boolean>(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const openWindow = useWindowManager((s) => s.openWindow);
   const notifyChange = useFileSystemStore((s) => s.notifyChange);
-
-  useEffect(() => {
-    getSettings().then((s) => setUsername(s.username));
-  }, []);
 
   // Petit flash visuel "Enregistré" temporaire
   const flashSaved = () => {

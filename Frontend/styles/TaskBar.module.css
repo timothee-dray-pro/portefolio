@@ -4,12 +4,34 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
-  background-color: rgb(250, 246, 238);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  justify-content: space-between;
+  background-color: var(--taskbar-bg);
+  color: var(--taskbar-text);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--flyout-border);
   position: relative;
   z-index: 99;
+}
+
+/* Colonnes gauche / droite de même largeur : le centre reste centré */
+.side {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.sideRight {
+  justify-content: flex-end;
+  padding-right: 12px;
+}
+
+.center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
 }
 
 .taskbarItems {
@@ -17,9 +39,10 @@
   align-items: center;
   gap: 6px;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 4px;
 }
 
+.startButton,
 .taskbarItem {
   position: relative; /* ancre l'indicateur et le menu de survol */
   display: flex;
@@ -32,20 +55,54 @@
   transition:
     background-color 0.15s ease,
     transform 0.1s ease;
+}
+
+.startButton {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 21px;
+}
+
+.startButton:hover,
+.startButtonActive,
+.taskbarItem:hover {
+  background-color: var(--taskbar-hover);
+}
+
+.taskbarItem {
   touch-action: none; /* nécessaire pour le drag tactile */
 }
 
 .taskbarItem:hover {
-  background-color: rgb(241, 235, 222);
   transform: scale(1.05);
 }
 
+.startButton:active,
 .taskbarItem:active {
   transform: scale(0.92);
 }
 
 .taskbarIcon {
   font-size: 22px;
+}
+
+/* ---------- Horloge ---------- */
+
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.clock:hover {
+  background-color: var(--taskbar-hover);
 }
 
 /* ---------- Indicateur d'état (sous l'icône) ---------- */
@@ -67,7 +124,7 @@
 /* Ouvert (pas au premier plan) : petit point discret et neutre. */
 .indicatorOpen {
   width: 5px;
-  background-color: rgba(60, 60, 60, 0.55);
+  background-color: var(--text-3);
 }
 
 /* Focus : barre plus large, colorée (couleur injectée en inline = couleur app). */
@@ -92,10 +149,10 @@
   gap: 2px;
   padding: 6px;
   min-width: 180px;
-  background-color: rgb(250, 246, 238);
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background-color: var(--flyout-bg);
+  border: 1px solid var(--flyout-border);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--flyout-shadow);
   z-index: 100;
 }
 
@@ -109,16 +166,16 @@
   border: none;
   border-radius: 6px;
   background-color: transparent;
-  color: #1b1b1b;
+  color: var(--text);
   font-size: 13px;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
 .previewItem:hover {
-  background-color: rgb(235, 228, 214);
+  background-color: var(--taskbar-hover);
 }
 
 .previewTitle {
@@ -130,6 +187,6 @@
 .previewBadge {
   flex-shrink: 0;
   font-size: 11px;
-  color: #8a8f98;
+  color: var(--text-3);
   font-style: italic;
 }

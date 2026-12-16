@@ -1,0 +1,13 @@
+# Restes d'un ancien build commités par erreur : inutiles en ligne
+/server
+/static
+/cache
+/trace
+/build-manifest.json
+/react-loadable-manifest.json
+
+# Fichiers locaux, reconstruits par Vercel
+/.next
+/node_modules
+/tsconfig.tsbuildinfo
+.env*

@@ -1,23 +1,145 @@
+/* ============================================================
+   UI kit : couleurs du système, en clair et en sombre
+   ------------------------------------------------------------
+   Chaque couleur de l'interface est une variable CSS. Le thème
+   sombre redéfinit les mêmes variables sous [data-theme="dark"],
+   posé sur <html> par le ThemeManager (réglage persisté en base).
+   Les composants n'utilisent jamais de couleur en dur pour leurs
+   fonds / textes / bordures : uniquement ces variables.
+   ============================================================ */
+
+:root {
+  /* Surfaces */
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eef0f3;
+  --surface-hover: #e4e7ec;
+  --overlay: rgba(0, 0, 0, 0.35);
+
+  /* Bordures */
+  --border: #e6e8ec;
+  --border-strong: #d4d8de;
+
+  /* Textes */
+  --text: #1f2430;
+  --text-2: #4a5163;
+  --text-3: #8a8f98;
+
+  /* Couleurs fonctionnelles */
+  --accent: #2f6fdb;
+  --accent-hover: #265fc0;
+  --accent-soft: #e3edfb;
+  --accent-soft-hover: #d3e3fb;
+  --on-accent: #ffffff;
+  --danger: #e5484d;
+  --danger-hover: #cc3b40;
+  --danger-soft: #fde8e8;
+  --success: #2e9e5b;
+  --success-soft: #e3f5ea;
+  --warning: #b7791f;
+  --warning-soft: #fdf3e1;
+
+  /* Fenêtres */
+  --window-bg: #ffffff;
+  --window-border: rgba(0, 0, 0, 0.08);
+  --window-header-bg: #ffffff;
+  --window-header-text: #1f2430;
+  --window-header-border: #e6e8ec;
+  --window-shadow: 0 2px 6px rgba(0, 0, 0, 0.05), 0 12px 32px rgba(0, 0, 0, 0.14);
+
+  /* Barre des tâches / menu Démarrer */
+  --taskbar-bg: rgba(250, 246, 238, 0.88);
+  --taskbar-hover: rgba(0, 0, 0, 0.06);
+  --taskbar-text: #1b1b1b;
+  --flyout-bg: rgba(250, 246, 238, 0.96);
+  --flyout-border: rgba(0, 0, 0, 0.08);
+  --flyout-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --surface: #1f2227;
+  --surface-2: #262a30;
+  --surface-3: #2e333a;
+  --surface-hover: #383e46;
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  --border: #343941;
+  --border-strong: #464c56;
+
+  --text: #e8eaed;
+  --text-2: #b3b8c1;
+  --text-3: #80868f;
+
+  --accent: #5b8def;
+  --accent-hover: #74a0f3;
+  --accent-soft: #24344f;
+  --accent-soft-hover: #2c4063;
+  --on-accent: #ffffff;
+  --danger: #f06a6e;
+  --danger-hover: #f38589;
+  --danger-soft: #3d2426;
+  --success: #4cc38a;
+  --success-soft: #1f3a2c;
+  --warning: #e3a84a;
+  --warning-soft: #3a2f1c;
+
+  --window-bg: #1f2227;
+  --window-border: rgba(255, 255, 255, 0.08);
+  --window-header-bg: #1f2227;
+  --window-header-text: #e8eaed;
+  --window-header-border: #343941;
+  --window-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  --taskbar-bg: rgba(28, 30, 34, 0.88);
+  --taskbar-hover: rgba(255, 255, 255, 0.08);
+  --taskbar-text: #e8eaed;
+  --flyout-bg: rgba(32, 35, 40, 0.97);
+  --flyout-border: rgba(255, 255, 255, 0.08);
+  --flyout-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
+}
+
 body {
   padding: 0;
   margin: 0;
   font-family:
+    "Segoe UI",
     -apple-system,
     BlinkMacSystemFont,
-    Segoe UI,
     Roboto,
     Oxygen,
     Ubuntu,
     Cantarell,
-    Fira Sans,
-    Droid Sans,
-    Helvetica Neue,
+    "Fira Sans",
+    "Droid Sans",
+    "Helvetica Neue",
     sans-serif;
-
+  color: var(--text);
+  background-color: #111;
   overflow: hidden;
 }
 
 * {
   box-sizing: border-box;
   user-select: none;
+}
+
+/* Les champs de saisie et les contenus de lecture restent sélectionnables */
+input,
+textarea,
+[data-selectable="true"],
+[data-selectable="true"] * {
+  user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

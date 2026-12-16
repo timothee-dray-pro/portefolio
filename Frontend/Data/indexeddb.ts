@@ -1,4 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from "idb";
+import { PROJECTS, projectToText } from "./portfolioData";
 
 // ============================================================
 // Convention de paths
@@ -55,11 +56,14 @@ export interface MinesweeperRecords {
 export interface AppSettings {
   id: string; // clé fixe, "main"
   theme: "light" | "dark";
-  wallpaper: string;
+  wallpaper: string; // "" = fond par défaut, "preset:<id>" ou URL http(s)
+  windowAccent: string; // couleur de la barre de titre des fenêtres ("" = thème)
+  showSeconds: boolean; // horloge de la barre des tâches avec les secondes
   username: string | null;
   taskbarApps: string[]; // liste des id d'AppEntry épinglées
   minesweeperRecords: MinesweeperRecords;
   desktopPositions: Record<string, string>; // path d'icône -> position grille "grid_x-y"
+  seedVersion: number; // version du contenu par défaut déjà installé (migrations)
 }
 
 // ============================================================
@@ -88,8 +92,10 @@ const SETTINGS_ID = "main";
 
 const defaultSettings: AppSettings = {
   id: SETTINGS_ID,
-  theme: "dark",
+  theme: "light",
   wallpaper: "",
+  windowAccent: "",
+  showSeconds: false,
   username: null,
   taskbarApps: [],
   minesweeperRecords: {
@@ -98,6 +104,7 @@ const defaultSettings: AppSettings = {
     hard: null,
   },
   desktopPositions: {},
+  seedVersion: 0,
 };
 
 // ============================================================
@@ -647,29 +654,40 @@ export async function getDesktopPositions(): Promise<Record<string, string>> {
   return settings.desktopPositions;
 }
 
+// Lit, modifie et réécrit les réglages dans UNE seule transaction readwrite.
+// IndexedDB exécute ces transactions l'une après l'autre : deux mises à jour
+// rapprochées (ex. thème puis fond d'écran) ne peuvent plus s'écraser.
+// `change` renvoie les champs à modifier, ou null pour ne rien écrire.
+async function mutateSettings(
+  change: (current: AppSettings) => Partial<AppSettings> | null,
+): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction("settings", "readwrite");
+  const stored = await tx.store.get(SETTINGS_ID);
+  const current: AppSettings = { ...defaultSettings, ...stored };
+  const partial = change(current);
+  if (partial) await tx.store.put({ ...current, ...partial });
+  await tx.done;
+}
+
 // Met à jour la position d'une icône du bureau (persistée)
 export async function setDesktopPosition(
   path: string,
   position: string,
 ): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-  await db.put("settings", {
-    ...current,
+  await mutateSettings((current) => ({
     desktopPositions: {
       ...current.desktopPositions,
       [path]: position,
     },
-  });
+  }));
 }
 
 // Met à jour un ou plusieurs champs sans écraser le reste
 export async function updateSettings(
   partial: Partial<AppSettings>,
 ): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-  await db.put("settings", { ...current, ...partial });
+  await mutateSettings(() => partial);
 }
 
 // Met à jour un record de démineur précis (easy / medium / hard)
@@ -677,43 +695,33 @@ export async function updateMinesweeperRecord(
   level: keyof MinesweeperRecords,
   time: number,
 ): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
+  await mutateSettings((current) => {
+    const currentRecord = current.minesweeperRecords[level];
+    if (currentRecord !== null && time >= currentRecord) return null; // pas un meilleur temps
 
-  const currentRecord = current.minesweeperRecords[level];
-  if (currentRecord !== null && time >= currentRecord) return; // pas un meilleur temps
-
-  await db.put("settings", {
-    ...current,
-    minesweeperRecords: {
-      ...current.minesweeperRecords,
-      [level]: time,
-    },
+    return {
+      minesweeperRecords: {
+        ...current.minesweeperRecords,
+        [level]: time,
+      },
+    };
   });
 }
 
 // Ajoute une app à la barre des tâches
 export async function pinToTaskbar(appId: string): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-
-  if (current.taskbarApps.includes(appId)) return;
-
-  await db.put("settings", {
-    ...current,
-    taskbarApps: [...current.taskbarApps, appId],
-  });
+  await mutateSettings((current) =>
+    current.taskbarApps.includes(appId)
+      ? null
+      : { taskbarApps: [...current.taskbarApps, appId] },
+  );
 }
 
 // Retire une app de la barre des tâches
 export async function unpinFromTaskbar(appId: string): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-
-  await db.put("settings", {
-    ...current,
+  await mutateSettings((current) => ({
     taskbarApps: current.taskbarApps.filter((id) => id !== appId),
-  });
+  }));
 }
 
 // ============================================================
@@ -723,8 +731,27 @@ export async function unpinFromTaskbar(appId: string): Promise<void> {
 // Dossiers créés par défaut à la racine
 const DEFAULT_FOLDERS = ["desktop", "documents", "image", "musique"];
 
+// Version du contenu par défaut. À incrémenter quand on ajoute une app
+// ou des fichiers au seed : migrateFileSystem() installe alors ce qui
+// manque chez les visiteurs dont la base existe déjà.
+//  - v1 : arborescence + 6 apps d'origine
+//  - v2 : Paramètres, Portfolio, dossier documents/projets/
+//  - v3 : Morpion, fiches des projets mises à jour (nouveaux projets)
+const SEED_VERSION = 3;
+
+// Dossier "projets" : une fiche texte par projet, lisible depuis
+// l'Explorateur, le Bloc-notes ou le terminal (cat).
+const PROJECTS_FOLDER = "documents/projets/";
+
 // Apps par défaut (définition) + où les poser sur le bureau
 const DEFAULT_APPS: AppEntry[] = [
+  {
+    id: "portfolio",
+    name: "Portfolio",
+    icon: "portfolio",
+    component: "Portfolio",
+    config: { width: 1100, height: 720, minWidth: 720, minHeight: 480 },
+  },
   {
     id: "minesweeper",
     name: "Minesweeper",
@@ -767,15 +794,78 @@ const DEFAULT_APPS: AppEntry[] = [
     component: "PowerFour",
     config: { width: 800, height: 600, minWidth: 800, minHeight: 600 },
   },
+  {
+    id: "morpion",
+    name: "Morpion",
+    icon: "morpion",
+    component: "Morpion",
+    config: { width: 460, height: 640, minWidth: 360, minHeight: 560 },
+  },
+  {
+    id: "settings",
+    name: "Paramètres",
+    icon: "settings",
+    component: "Settings",
+    config: { width: 520, height: 640, minWidth: 420, minHeight: 500 },
+  },
 ];
 
-// Crée l'arborescence de base et les apps si la DB est vide.
-// Idempotent : ne fait rien si des fichiers existent déjà.
-export async function initializeFileSystem(): Promise<void> {
-  const db = await getDB();
+// Ordre d'affichage des apps (bureau, menu Démarrer…) : celui de DEFAULT_APPS
+export const DEFAULT_APP_ORDER: string[] = DEFAULT_APPS.map((app) => app.id);
 
+// Fiches texte des projets (générées depuis les données du portfolio)
+function buildProjectFiles(): FileEntry[] {
+  const now = Date.now();
+  const folder: FileEntry = {
+    path: PROJECTS_FOLDER,
+    parentPath: "documents/",
+    name: "projets",
+    type: "folder",
+    content: "",
+    modifiedAt: now,
+  };
+
+  const files: FileEntry[] = PROJECTS.map((project) => ({
+    path: `${PROJECTS_FOLDER}${project.id}.txt`,
+    parentPath: PROJECTS_FOLDER,
+    name: `${project.id}.txt`,
+    type: "file",
+    content: projectToText(project),
+    modifiedAt: now,
+  }));
+
+  return [folder, ...files];
+}
+
+// Initialisation unique par chargement de page : Desktop et TaskBar
+// l'appellent tous les deux, la promesse partagée évite un double seed
+// (et un double épinglage) quand ils démarrent en même temps.
+let initPromise: Promise<void> | null = null;
+
+export function initializeFileSystem(): Promise<void> {
+  if (!initPromise) {
+    initPromise = runInitialization().catch((error) => {
+      initPromise = null; // permet de réessayer au prochain appel
+      throw error;
+    });
+  }
+  return initPromise;
+}
+
+async function runInitialization(): Promise<void> {
+  const db = await getDB();
   const existing = await db.getAll("files");
-  if (existing.length > 0) return; // déjà initialisé
+
+  if (existing.length > 0) {
+    await migrateFileSystem(); // base existante : ajoute ce qui manque
+  } else {
+    await seedFileSystem(); // première visite
+  }
+}
+
+// Crée l'arborescence de base et les apps (base vide uniquement).
+async function seedFileSystem(): Promise<void> {
+  const db = await getDB();
 
   const tx = db.transaction(["files", "apps"], "readwrite");
   const filesStore = tx.objectStore("files");
@@ -810,34 +900,121 @@ export async function initializeFileSystem(): Promise<void> {
     });
   }
 
+  // 3. Fiches des projets dans documents/projets/
+  for (const entry of buildProjectFiles()) {
+    await filesStore.put(entry);
+  }
+
   await tx.done;
 
-  // 3. Barre des tâches : épingle toutes les apps par défaut, dans l'ordre
+  // 4. Barre des tâches : épingle toutes les apps par défaut, dans l'ordre
   await initializeTaskbar();
+  await updateSettings({ seedVersion: SEED_VERSION });
+}
+
+// ------------------------------------------------------------
+// Migration d'une base existante vers SEED_VERSION
+// ------------------------------------------------------------
+// Ajoute sans rien écraser : les apps manquantes (définition, icône
+// sur le bureau, épinglage) et le dossier des projets s'il n'existe pas.
+// Les définitions d'apps sont rafraîchies (elles ne sont pas éditables
+// par l'utilisateur, c'est donc sans risque).
+async function migrateFileSystem(): Promise<void> {
+  const settings = await getSettings();
+  if (settings.seedVersion >= SEED_VERSION) return;
+
+  const db = await getDB();
+  const allFiles = await db.getAll("files");
+  const appsOnDisk = new Set(
+    allFiles.filter((f) => f.type === "app").map((f) => f.appId),
+  );
+
+  const tx = db.transaction(["files", "apps"], "readwrite");
+  const filesStore = tx.objectStore("files");
+  const appsStore = tx.objectStore("apps");
+
+  const newlyInstalled: string[] = [];
+
+  for (const app of DEFAULT_APPS) {
+    const known = await appsStore.get(app.id);
+    await appsStore.put(app);
+    if (!known) newlyInstalled.push(app.id);
+
+    // Raccourci sur le bureau seulement si l'app n'est nulle part
+    const path = `desktop/${app.id}`;
+    if (!appsOnDisk.has(app.id) && !(await filesStore.get(path))) {
+      await filesStore.put({
+        path,
+        parentPath: "desktop/",
+        name: app.name,
+        type: "app",
+        content: "",
+        appId: app.id,
+        modifiedAt: Date.now(),
+      });
+    }
+  }
+
+  // Dossier des projets : créé s'il n'existe pas. S'il existe, ses fiches
+  // sont mises à jour sans jamais toucher à ce que le visiteur a modifié.
+  // Une fiche jamais modifiée porte encore la date du dossier, créé en même
+  // temps qu'elle (chaque écriture met à jour la date de l'entrée écrite).
+  const documentsExists = await filesStore.get("documents/");
+  const projectsFolder = await filesStore.get(PROJECTS_FOLDER);
+  if (documentsExists && !projectsFolder) {
+    for (const entry of buildProjectFiles()) {
+      await filesStore.put(entry);
+    }
+  } else if (projectsFolder?.modifiedAt !== undefined) {
+    const seededAt = projectsFolder.modifiedAt;
+    const current = new Map(
+      allFiles
+        .filter((f) => f.parentPath === PROJECTS_FOLDER && f.type === "file")
+        .map((f) => [f.path, f]),
+    );
+    const untouched = (path: string) => current.get(path)?.modifiedAt === seededAt;
+
+    const expected = new Set<string>();
+    for (const entry of buildProjectFiles().filter((f) => f.type === "file")) {
+      expected.add(entry.path);
+      // Nouvelle fiche, ou fiche d'origine jamais modifiée : (ré)écrite
+      if (!current.has(entry.path) || untouched(entry.path)) {
+        await filesStore.put({ ...entry, modifiedAt: seededAt });
+      }
+    }
+    // Fiches d'anciens projets retirés du portfolio, si jamais modifiées
+    for (const path of Array.from(current.keys())) {
+      if (!expected.has(path) && untouched(path)) {
+        await filesStore.delete(path);
+      }
+    }
+  }
+
+  await tx.done;
+
+  // Épingle les apps nouvellement installées (sans toucher à l'ordre existant)
+  await mutateSettings((current) => {
+    const pinned = [...current.taskbarApps];
+    for (const id of newlyInstalled) {
+      if (!pinned.includes(id)) pinned.push(id);
+    }
+    return { taskbarApps: pinned, seedVersion: SEED_VERSION };
+  });
 }
 
 // Remplit taskbarApps avec toutes les apps par défaut si la liste est vide.
 // Idempotent : ne touche pas à un ordre déjà défini par l'utilisateur.
 export async function initializeTaskbar(): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-
-  if (current.taskbarApps.length > 0) return; // déjà configurée
-
-  await db.put("settings", {
-    ...current,
-    taskbarApps: DEFAULT_APPS.map((app) => app.id),
-  });
+  await mutateSettings((current) =>
+    current.taskbarApps.length > 0
+      ? null // déjà configurée
+      : { taskbarApps: DEFAULT_APPS.map((app) => app.id) },
+  );
 }
 
 // Réordonne la barre des tâches (nouvel ordre complet des appId) et persiste.
 export async function reorderTaskbar(orderedIds: string[]): Promise<void> {
-  const db = await getDB();
-  const current = await getSettings();
-  await db.put("settings", {
-    ...current,
-    taskbarApps: orderedIds,
-  });
+  await updateSettings({ taskbarApps: orderedIds });
 }
 
 // Renvoie la liste ordonnée des apps épinglées (AppEntry complets).
@@ -852,11 +1029,11 @@ export async function getTaskbarApps(): Promise<AppEntry[]> {
 }
 
 // ============================================================
-// DEBUG : vide toute la base puis relance le seed
+// Réinitialisation complète (Paramètres > Réinitialiser)
 // ============================================================
 // Efface files, apps ET settings, puis recrée l'arborescence
-// et les apps par défaut. À utiliser uniquement en développement.
-export async function Debug(): Promise<void> {
+// et les apps par défaut, comme lors d'une première visite.
+export async function resetSystem(): Promise<void> {
   const db = await getDB();
 
   // 1. Vide tous les stores
@@ -867,5 +1044,6 @@ export async function Debug(): Promise<void> {
   await clearTx.done;
 
   // 2. Relance le seed (la base est maintenant vide)
+  initPromise = null;
   await initializeFileSystem();
 }

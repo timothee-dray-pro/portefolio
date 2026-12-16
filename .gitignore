@@ -1,0 +1,23 @@
+# Dépendances
+node_modules/
+
+# Sorties de build Next.js (le dossier .next/ est déjà ignoré dans Frontend/)
+Frontend/server/
+Frontend/static/
+Frontend/cache/
+Frontend/trace
+Frontend/build-manifest.json
+Frontend/react-loadable-manifest.json
+*.tsbuildinfo
+
+# Python : environnement virtuel (nommé .env dans Backend/) et caches
+Backend/.env/
+.venv/
+__pycache__/
+
+# Secrets
+.env
+.env.*
+
+# Système
+.DS_Store

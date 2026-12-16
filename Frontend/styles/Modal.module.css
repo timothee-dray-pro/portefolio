@@ -4,7 +4,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: rgba(0, 0, 0, 0.35);
+  background-color: var(--overlay);
   backdrop-filter: blur(2px);
 }
 
@@ -13,7 +13,7 @@
   max-width: 420px;
   padding: 22px;
   border-radius: 14px;
-  background-color: #ffffff;
+  background-color: var(--surface);
   font-family: "Segoe UI", system-ui, sans-serif;
   box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.12),
@@ -36,22 +36,24 @@
   margin: 0 0 12px 0;
   font-size: 17px;
   font-weight: 600;
-  color: #1f2430;
+  color: var(--text);
 }
 
 .message {
   margin: 0 0 20px 0;
   font-size: 14px;
   line-height: 1.5;
-  color: #4a5163;
+  color: var(--text-2);
 }
 
 .input {
+  background-color: var(--surface);
+  color: var(--text);
   width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
   margin-bottom: 20px;
-  border: 1px solid #d4d8de;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -60,7 +62,7 @@
 }
 
 .input:focus {
-  border-color: #2f6fdb;
+  border-color: var(--accent);
 }
 
 .actions {
@@ -73,7 +75,7 @@
   padding: 9px 20px;
   border: none;
   border-radius: 8px;
-  background-color: #2f6fdb;
+  background-color: var(--accent);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -82,14 +84,14 @@
 }
 
 .confirmButton:hover {
-  background-color: #265fc0;
+  background-color: var(--accent-hover);
 }
 
 .dangerButton {
   padding: 9px 20px;
   border: none;
   border-radius: 8px;
-  background-color: #e5484d;
+  background-color: var(--danger);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -98,15 +100,15 @@
 }
 
 .dangerButton:hover {
-  background-color: #cc3b40;
+  background-color: var(--danger-hover);
 }
 
 .cancelButton {
   padding: 9px 20px;
   border: none;
   border-radius: 8px;
-  background-color: #eef0f3;
-  color: #4a5163;
+  background-color: var(--surface-3);
+  color: var(--text-2);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -114,5 +116,5 @@
 }
 
 .cancelButton:hover {
-  background-color: #e4e7ec;
+  background-color: var(--surface-hover);
 }

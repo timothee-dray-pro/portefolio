@@ -1,25 +1,32 @@
 .container {
-  background-color: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background-color: var(--window-bg);
+  color: var(--text);
+  border: 1px solid var(--window-border);
   border-radius: 10px;
-
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.05),
-    0 8px 16px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  box-shadow: var(--window-shadow);
 
   transition:
     box-shadow 150ms ease,
     transform 150ms ease;
 }
 
+/* Barre de titre : couleur réglable dans Paramètres (variables posées
+   sur <html> par le ThemeManager), sinon couleur du thème. */
 .header {
   display: flex;
   align-items: center;
-  height: auto;
+  height: 52px;
   justify-content: space-between;
-  border-bottom: 1px solid black;
+  background-color: var(--window-header-bg);
+  color: var(--window-header-text);
+  border-bottom: 1px solid var(--window-header-border);
   padding: 0;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
+
 .header div {
   display: flex;
   align-items: center;
@@ -31,6 +38,20 @@
   user-select: none;
 }
 
+.appIcon {
+  /* garde la couleur de l'app lisible sur une barre colorée */
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.35));
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .icon {
   cursor: pointer;
   padding-top: 18px;
@@ -38,5 +59,16 @@
 }
 
 .icon:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.closeIcon:hover {
+  background: #e5484d;
+  color: #ffffff;
+}
+
+.body {
+  height: calc(100% - 52px);
+  box-sizing: border-box;
+  overflow: hidden;
 }

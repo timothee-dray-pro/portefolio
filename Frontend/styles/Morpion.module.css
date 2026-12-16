@@ -1,0 +1,282 @@
+/* ============================================================
+   Morpion : couleurs du thème (clair / sombre) via les variables
+   globales. X = accent, O = ambre.
+   ============================================================ */
+
+.morpion {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  background-color: var(--window-bg);
+  color: var(--text);
+}
+
+/* ---------- Réglages ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: var(--surface-3);
+}
+
+.segment {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segment[aria-pressed="true"] {
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- Scores ---------- */
+
+.scores {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr;
+  gap: 8px;
+}
+
+.score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--surface-2);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.scoreActive {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.scoreLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.scoreValue {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dotX {
+  background-color: var(--accent);
+}
+
+.dotO {
+  background-color: var(--warning);
+}
+
+/* ---------- Statut ---------- */
+
+.status {
+  min-height: 22px;
+  margin: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.statusWin {
+  color: var(--success);
+}
+
+.statusLose {
+  color: var(--danger);
+}
+
+/* ---------- Plateau ---------- */
+
+/* Le plateau reste carré et occupe la place disponible, dans les deux sens */
+.boardArea {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 8px;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--surface-2);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.cell:not(:disabled):hover {
+  background-color: var(--surface-hover);
+}
+
+.cell:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cell.cellWin {
+  background-color: var(--success-soft);
+}
+
+.mark {
+  width: 62%;
+  height: 62%;
+  overflow: visible;
+}
+
+/* Tracé animé : le trait se dessine avec stroke-dashoffset */
+.markX line {
+  stroke: var(--accent);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-dasharray: 74;
+  stroke-dashoffset: 74;
+  animation: draw 0.2s ease-out forwards;
+}
+
+.markX line:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.markO circle {
+  fill: none;
+  stroke: var(--warning);
+  stroke-width: 12;
+  stroke-dasharray: 170;
+  stroke-dashoffset: 170;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: draw 0.35s ease-out forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markX line,
+  .markO circle {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Actions ---------- */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.primaryButton,
+.secondaryButton {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primaryButton {
+  border: 1px solid var(--accent);
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.primaryButton:hover {
+  background-color: var(--accent-hover);
+}
+
+.secondaryButton {
+  border: 1px solid var(--border);
+  background-color: var(--surface-2);
+  color: var(--text);
+}
+
+.secondaryButton:hover {
+  background-color: var(--surface-hover);
+}
+
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
