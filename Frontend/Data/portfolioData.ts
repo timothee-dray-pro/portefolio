@@ -38,7 +38,7 @@ export const PROFILE = {
   ],
   about: [
     "Après une classe préparatoire intégrée à l'EPITA, j'ai suivi la formation de concepteur développeur d'applications de La Capsule (titre RNCP niveau 6, obtenu en avril 2026). J'y ai appris à livrer des applications complètes, du back-end Node.js / Express au front-end React / Next.js, seul comme en équipe.",
-    "Je me spécialise aujourd'hui en cybersécurité avec le Mastère Expert Cybersécurité de Guardia. Mes projets récents mêlent les deux : un laboratoire OWASP Top 10 où chaque faille est exploitée, corrigée puis détectée, des agents IA qui travaillent pour moi au quotidien, et des applications où la sécurité est pensée dès la conception.",
+    "Je me spécialise aujourd'hui en cybersécurité avec le Mastère Expert Cybersécurité de Guardia. Mes projets récents mêlent les deux : Sentinelle, un système de détection d'intrusion qui repère les attaques dans les journaux et prévient en direct, un laboratoire OWASP Top 10 où chaque faille est exploitée, corrigée puis détectée, des agents IA qui travaillent pour moi au quotidien, et des applications où la sécurité est pensée dès la conception.",
     "Je développe aussi Perpendo, une micro-entreprise montée avec Gabriel Favre : nous créons des sites, des applications et des assistants IA pour les TPE et PME lyonnaises.",
     "En parallèle de mes études, j'ai été responsable de salle en restauration pendant deux ans : gestion du stress en plein rush, coordination d'équipe et sens du service sont devenus des réflexes.",
   ],
@@ -104,6 +104,77 @@ const GH = "https://github.com/timothee-dray-pro";
 
 export const PROJECTS: Project[] = [
   {
+    id: "sentinelle",
+    name: "Sentinelle",
+    tagline:
+      "Un système de détection d'intrusion léger : il lit les journaux, repère les attaques connues et prévient l'analyste en direct, en moins d'une seconde.",
+    categories: ["cyber", "fullstack"],
+    period: "Déc. 2026",
+    status: "v1.0 terminée",
+    context: "Projet personnel · cybersécurité défensive (blue team)",
+    description: [
+      "Sentinelle collecte les journaux d'un serveur web, de l'authentification et d'une application, les normalise, applique des règles de détection reliées à MITRE ATT&CK, regroupe les alertes en incidents et les affiche en temps réel dans un tableau de bord.",
+      "Un agent Python suit les fichiers (rotation comprise) et les envoie par lots à un serveur Express + TypeScript. Le moteur de règles YAML gère seuils, séquences et cooldown, puis donne à chaque alerte un score de 0 à 100 que l'analyste peut décomposer.",
+      "Pour le prouver, un simulateur Flask joue sept attaques sur des données 100 % synthétiques, et un script d'évaluation mesure le taux de détection et de fausses alertes à chaque modification du code : la CI échoue si les seuils ne sont plus atteints.",
+    ],
+    highlights: [
+      "Agent Python : suivi des fichiers avec gestion de la rotation, normalisation de trois formats de journaux, envoi par lots avec reprise ; aucune capture réseau",
+      "7 règles de détection YAML validées par zod et reliées à MITRE ATT&CK : force brute, password spraying, scan de répertoires, injection SQL, traversée de chemin, connexion suspecte, SSRF",
+      "Corrélation des alertes en incidents par adresse IP, score détaillé (sévérité, volume, réputation de l'IP) et cooldown pour limiter le bruit",
+      "Tableau de bord React + Tailwind en temps réel (Socket.IO avec rejeu après reconnexion), éditeur de règles validé pendant la frappe, mode sombre, accessibilité WCAG AA vérifiée par axe",
+      "Sécurité : rôles lecteur, analyste et administrateur, mots de passe argon2id, clés d'agent hachées et affichées une seule fois, protection CSRF, journal d'audit",
+      "Simulateur Flask de 7 scénarios avec vérité terrain séparée ; évaluation sur plus de 8 000 événements étiquetés, avec seuils bloquants en CI",
+      "MongoDB pour les événements et les alertes, PostgreSQL pour les comptes, les règles et l'audit ; les six services se lancent avec docker compose up",
+      "CI GitHub Actions : ruff, mypy strict, eslint, tests, évaluation, build Docker, test de bout en bout Playwright, pip-audit, npm audit et gitleaks",
+    ],
+    metrics: [
+      { value: "97,1 %", label: "des attaques simulées détectées" },
+      { value: "0,7 %", label: "de fausses alertes" },
+      { value: "0,74 s", label: "du journal à l'alerte (p95)" },
+      { value: "275", label: "tests automatisés" },
+    ],
+    stack: [
+      "Python",
+      "Flask",
+      "Node.js",
+      "Express",
+      "TypeScript",
+      "React",
+      "Tailwind CSS",
+      "MongoDB",
+      "PostgreSQL",
+      "Socket.IO",
+      "Docker Compose",
+      "GitHub Actions",
+      "Playwright",
+    ],
+    images: [
+      {
+        src: "/portfolio/sentinelle-dashboard.png",
+        alt: "Vue d'ensemble : compteurs, événements par minute, flux d'alertes en direct et incidents à traiter",
+      },
+      {
+        src: "/portfolio/sentinelle-demo.gif",
+        alt: "Démonstration : un scénario de force brute lancé depuis le simulateur apparaît en direct, puis l'incident et le détail de l'alerte",
+      },
+      {
+        src: "/portfolio/sentinelle-alerte.png",
+        alt: "Détail d'une alerte : technique MITRE ATT&CK, score détaillé et lignes de journal à l'origine de l'alerte",
+      },
+      {
+        src: "/portfolio/sentinelle-regles.png",
+        alt: "Éditeur de règles YAML : la validation en temps réel signale une erreur à la ligne 7",
+      },
+      {
+        src: "/portfolio/sentinelle-sombre.png",
+        alt: "Le tableau de bord en mode sombre",
+      },
+    ],
+    cover: { icon: "watchtower", from: "#042f2e", to: "#0f766e" },
+    links: [{ label: "Code source", url: `${GH}/sentinelle`, kind: "github" }],
+    featured: true,
+  },
+  {
     id: "owasp-lab",
     name: "OWASP Lab",
     tagline:
@@ -164,7 +235,6 @@ export const PROJECTS: Project[] = [
     ],
     cover: { icon: "shield", from: "#0f172a", to: "#1e3a8a" },
     links: [{ label: "Code source", url: `${GH}/owasp-lab`, kind: "github" }],
-    featured: true,
   },
   {
     id: "equipe-alternance",
@@ -610,7 +680,8 @@ export const SKILLS: SkillGroup[] = [
     items: [
       "OWASP Top 10",
       "Tests d'intrusion web",
-      "Détection et journalisation",
+      "Détection d'intrusion et journalisation",
+      "MITRE ATT&CK",
       "Authentification / autorisation",
       "Chiffrement, hachage",
       "Sécurité réseau et systèmes",

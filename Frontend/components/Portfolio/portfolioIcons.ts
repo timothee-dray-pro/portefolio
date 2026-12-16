@@ -22,6 +22,7 @@ import {
   faHeadset,
   faBriefcase,
   faGraduationCap,
+  faTowerObservation,
 } from "@fortawesome/free-solid-svg-icons";
 
 // Les données du portfolio référencent leurs icônes par un nom court
@@ -48,6 +49,7 @@ const ICONS: Record<string, IconDefinition> = {
   assistant: faHeadset,
   briefcase: faBriefcase,
   graduation: faGraduationCap,
+  watchtower: faTowerObservation,
 };
 
 export function portfolioIcon(name: string): IconDefinition {
