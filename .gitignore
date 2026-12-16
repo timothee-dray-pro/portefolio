@@ -19,5 +19,8 @@ __pycache__/
 .env
 .env.*
 
+# Vercel : lien local de la CLI vers le projet
+.vercel
+
 # Système
 .DS_Store
