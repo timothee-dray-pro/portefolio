@@ -377,7 +377,7 @@ function PowerFour() {
         <h1 className={styles.title}>En ligne</h1>
         <p className={styles.subtitle} role="status">
           {serverState === "waking" &&
-            "Réveil du serveur de jeu… (jusqu'à une minute)"}
+            "Réveil du serveur de jeu… (quelques secondes)"}
           {serverState === "down" &&
             "Serveur de jeu injoignable, réessaie dans un instant"}
           {serverState === "ready" && "Crée ou rejoins une partie"}

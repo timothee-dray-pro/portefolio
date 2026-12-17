@@ -24,7 +24,7 @@ function MorpionOnline() {
       <div className={styles.onlinePanel}>
         <p className={styles.connection} role="status">
           {waiting && <span className={styles.pulse} aria-hidden />}
-          {connection === "waking" && "Réveil du serveur de jeu… (jusqu'à une minute)"}
+          {connection === "waking" && "Réveil du serveur de jeu… (quelques secondes)"}
           {connection === "connecting" && "Connexion au serveur…"}
           {connection === "down" && "Serveur de jeu injoignable pour le moment."}
           {connection === "lost" && "La connexion au serveur a été perdue."}

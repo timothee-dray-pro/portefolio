@@ -13,9 +13,9 @@ export const GAME_SERVER_URL =
 
 export const ONLINE_AVAILABLE = GAME_SERVER_URL !== "";
 
-// Hébergé gratuitement, le serveur s'endort sans joueur : la première
-// requête le relance (jusqu'à une minute). Une requête HTTP sur /healthz
-// suffit, et elle n'aboutit qu'une fois le serveur prêt.
+// Hébergé gratuitement (Railway, offre Free), le serveur s'endort sans
+// joueur : la première requête le relance en quelques secondes. Une requête
+// HTTP sur /healthz suffit, et elle n'aboutit qu'une fois le serveur prêt.
 const WAKE_TIMEOUT_MS = 90_000;
 
 export async function wakeGameServer(): Promise<boolean> {
