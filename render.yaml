@@ -1,0 +1,26 @@
+# Blueprint Render : héberge le serveur de jeux en ligne (Backend/, Python),
+# utilisé par le Puissance 4 et le Morpion du site.
+# Offre gratuite : le serveur s'endort après 15 min sans joueur et se
+# réveille à la connexion suivante (environ une minute).
+
+services:
+  - type: web
+    name: timothee-dray-jeux
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # Écoute sur toutes les interfaces ; le port arrive dans PORT.
+      - key: HOST
+        value: 0.0.0.0
+      # Seuls ces sites peuvent ouvrir une connexion WebSocket.
+      - key: ALLOWED_ORIGINS
+        value: https://timothee-dray.vercel.app,http://localhost:3001

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import styles from "../../styles/Morpion.module.css";
+import { ONLINE_AVAILABLE } from "../../Data/gameServer";
 import {
   Board,
   Level,
@@ -10,37 +11,23 @@ import {
   freeCells,
   other,
 } from "./engine";
+import MorpionBoard from "./MorpionBoard";
+import MorpionOnline from "./MorpionOnline";
 
 // ============================================================
-// Morpion : contre l'IA (facile ou imbattable) ou à deux
+// Morpion : contre l'IA (facile ou imbattable), à deux sur le même
+// écran, ou en ligne via le serveur WebSocket (voir MorpionOnline).
 // ------------------------------------------------------------
-// Le joueur X commence la première manche, puis le premier joueur
-// alterne à chaque nouvelle manche. Contre l'IA, vous jouez X.
+// En local, le joueur X commence la première manche, puis le premier
+// joueur alterne à chaque nouvelle manche. Contre l'IA, vous jouez X.
 // ============================================================
 
-type Mode = "ia" | "duo";
+type Mode = "ia" | "duo" | "online";
 type Scores = Record<Mark | "draw", number>;
 
 const AI_MARK: Mark = "O";
 const AI_DELAY_MS = 450; // laisse le temps de voir son propre coup
 const NO_SCORE: Scores = { X: 0, O: 0, draw: 0 };
-
-function XMark() {
-  return (
-    <svg viewBox="0 0 100 100" className={`${styles.mark} ${styles.markX}`} aria-hidden>
-      <line x1="24" y1="24" x2="76" y2="76" />
-      <line x1="76" y1="24" x2="24" y2="76" />
-    </svg>
-  );
-}
-
-function OMark() {
-  return (
-    <svg viewBox="0 0 100 100" className={`${styles.mark} ${styles.markO}`} aria-hidden>
-      <circle cx="50" cy="50" r="27" />
-    </svg>
-  );
-}
 
 function Morpion() {
   const [mode, setMode] = useState<Mode>("ia");
@@ -148,6 +135,15 @@ function Morpion() {
           >
             À deux
           </button>
+          <button
+            className={styles.segment}
+            aria-pressed={mode === "online"}
+            onClick={() => changeMode("online")}
+            disabled={!ONLINE_AVAILABLE}
+            title={ONLINE_AVAILABLE ? undefined : "Serveur de jeu non hébergé sur ce site"}
+          >
+            En ligne
+          </button>
         </div>
 
         {mode === "ia" && (
@@ -170,64 +166,55 @@ function Morpion() {
         )}
       </div>
 
-      {/* --- Scores --- */}
-      <div className={styles.scores}>
-        <div className={`${styles.score} ${!over && turn === "X" ? styles.scoreActive : ""}`}>
-          <span className={styles.scoreLabel}>
-            <span className={`${styles.dot} ${styles.dotX}`} aria-hidden />
-            {name("X")}
-          </span>
-          <span className={styles.scoreValue}>{scores.X}</span>
-        </div>
-        <div className={`${styles.score} ${styles.scoreDraw}`}>
-          <span className={styles.scoreLabel}>Nuls</span>
-          <span className={styles.scoreValue}>{scores.draw}</span>
-        </div>
-        <div className={`${styles.score} ${!over && turn === "O" ? styles.scoreActive : ""}`}>
-          <span className={styles.scoreLabel}>
-            <span className={`${styles.dot} ${styles.dotO}`} aria-hidden />
-            {name("O")}
-          </span>
-          <span className={styles.scoreValue}>{scores.O}</span>
-        </div>
-      </div>
+      {mode === "online" ? (
+        <MorpionOnline />
+      ) : (
+        <>
+          {/* --- Scores --- */}
+          <div className={styles.scores}>
+            <div className={`${styles.score} ${!over && turn === "X" ? styles.scoreActive : ""}`}>
+              <span className={styles.scoreLabel}>
+                <span className={`${styles.dot} ${styles.dotX}`} aria-hidden />
+                {name("X")}
+              </span>
+              <span className={styles.scoreValue}>{scores.X}</span>
+            </div>
+            <div className={`${styles.score} ${styles.scoreDraw}`}>
+              <span className={styles.scoreLabel}>Nuls</span>
+              <span className={styles.scoreValue}>{scores.draw}</span>
+            </div>
+            <div className={`${styles.score} ${!over && turn === "O" ? styles.scoreActive : ""}`}>
+              <span className={styles.scoreLabel}>
+                <span className={`${styles.dot} ${styles.dotO}`} aria-hidden />
+                {name("O")}
+              </span>
+              <span className={styles.scoreValue}>{scores.O}</span>
+            </div>
+          </div>
 
-      <p className={`${styles.status} ${statusClass}`} role="status" aria-live="polite">
-        {status}
-      </p>
+          <p className={`${styles.status} ${statusClass}`} role="status" aria-live="polite">
+            {status}
+          </p>
 
-      {/* --- Plateau --- */}
-      <div className={styles.boardArea}>
-        <div className={styles.board} role="grid" aria-label="Plateau du morpion">
-          {board.map((cell, index) => {
-            const inWin = win?.line.includes(index) ?? false;
-            const row = Math.floor(index / 3) + 1;
-            const col = (index % 3) + 1;
-            return (
-              <button
-                key={index}
-                className={`${styles.cell} ${inWin ? styles.cellWin : ""}`}
-                onClick={() => play(index)}
-                disabled={cell !== null || over || aiTurn}
-                aria-label={`Ligne ${row}, colonne ${col}${cell ? ` : ${cell}` : ", vide"}`}
-              >
-                {cell === "X" && <XMark />}
-                {cell === "O" && <OMark />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          {/* --- Plateau --- */}
+          <MorpionBoard
+            board={board}
+            winLine={win?.line ?? null}
+            canPlay={(index) => board[index] === null && !over && !aiTurn}
+            onPlay={play}
+          />
 
-      {/* --- Actions --- */}
-      <div className={styles.actions}>
-        <button className={styles.primaryButton} onClick={newRound}>
-          {over ? "Manche suivante" : "Nouvelle manche"}
-        </button>
-        <button className={styles.secondaryButton} onClick={resetAll}>
-          Remettre à zéro
-        </button>
-      </div>
+          {/* --- Actions --- */}
+          <div className={styles.actions}>
+            <button className={styles.primaryButton} onClick={newRound}>
+              {over ? "Manche suivante" : "Nouvelle manche"}
+            </button>
+            <button className={styles.secondaryButton} onClick={resetAll}>
+              Remettre à zéro
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

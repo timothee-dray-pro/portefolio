@@ -1,4 +1,7 @@
 import { usePowerFourStore } from "../../Data/PowerFourStore";
+import { GAME_SERVER_URL, ONLINE_AVAILABLE } from "../../Data/gameServer";
+
+export { ONLINE_AVAILABLE };
 
 let socket: WebSocket | null = null;
 
@@ -6,21 +9,14 @@ let socket: WebSocket | null = null;
 // de type requête/réponse (create, join) avant d'abandonner proprement.
 const RESPONSE_TIMEOUT_MS = 5000;
 
-// Adresse du serveur de jeu (Backend/, en Python). En développement, c'est le
-// serveur local. Sur le site hébergé, le mode en ligne n'est proposé que si
-// une adresse publique est fournie via NEXT_PUBLIC_POWERFOUR_WS_URL : sinon le
-// navigateur du visiteur chercherait un serveur sur sa propre machine.
-const SERVER_URL =
-  process.env.NEXT_PUBLIC_POWERFOUR_WS_URL ||
-  (process.env.NODE_ENV === "development" ? "ws://localhost:8765" : "");
-
-export const ONLINE_AVAILABLE = SERVER_URL !== "";
+// Délai maximum d'ouverture de la connexion avant d'envoyer une requête.
+const OPEN_TIMEOUT_MS = 15000;
 
 export function connect() {
   if (socket !== null) return; // déjà connecté, on ne recrée rien
   if (!ONLINE_AVAILABLE) return;
 
-  socket = new WebSocket(SERVER_URL);
+  socket = new WebSocket(GAME_SERVER_URL);
 
   socket.onopen = () => {};
 
@@ -98,7 +94,28 @@ export function disconnect() {
 // LA réponse du serveur (le premier message portant "result" qui n'est pas
 // le message de bienvenue). Timeout au bout de RESPONSE_TIMEOUT_MS pour ne
 // jamais laisser une Promise (et son écouteur) pendre indéfiniment.
-function sendRequest(payload: unknown): Promise<any> {
+// Attend que la connexion soit ouverte : un clic sur « Créer un salon »
+// pendant l'ouverture ferait sinon échouer send() (socket encore CONNECTING).
+function whenOpen(ws: WebSocket): Promise<boolean> {
+  if (ws.readyState === WebSocket.OPEN) return Promise.resolve(true);
+  if (ws.readyState !== WebSocket.CONNECTING) return Promise.resolve(false);
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), OPEN_TIMEOUT_MS);
+    const done = (opened: boolean) => () => {
+      clearTimeout(timer);
+      resolve(opened);
+    };
+    ws.addEventListener("open", done(true), { once: true });
+    ws.addEventListener("close", done(false), { once: true });
+  });
+}
+
+async function sendRequest(payload: unknown): Promise<any> {
+  if (socket === null || !(await whenOpen(socket))) {
+    return { result: false, reason: "Pas de connexion au serveur" };
+  }
+
   return new Promise((resolve) => {
     if (socket === null) {
       resolve({ result: false, reason: "Pas de connexion au serveur" });

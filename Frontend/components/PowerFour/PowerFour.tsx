@@ -16,6 +16,7 @@ import {
   playMoveNetwork,
   ONLINE_AVAILABLE,
 } from "./networkClient";
+import { wakeGameServer } from "../../Data/gameServer";
 
 // Hex d'une couleur (1 = jaune, 2 = rouge)
 const colorHex = (color: number) => (color === 1 ? "#f5c518" : "#e5484d");
@@ -63,18 +64,31 @@ function PowerFour() {
     }
   }, [currentPlayer, screen, statut, difficulty, me, grid]);
 
+  // État du serveur de jeu : hébergé gratuitement, il peut être en veille.
+  const [serverState, setServerState] = useState<"waking" | "ready" | "down">("waking");
+
   // Connexion au serveur : connecté tant qu'on est en mode online, déconnecté sinon.
-  // À l'entrée du mode online, on part de 0 joueur (rempli par les messages serveur).
+  // À l'entrée du mode online, on part de 0 joueur (rempli par les messages serveur),
+  // et on réveille d'abord le serveur avant d'ouvrir la connexion.
   useEffect(() => {
-    if (screen === "online") {
-      setNbOfPlayer(0);
-      setStatut("waiting");
-      connect();
-    } else {
+    if (screen !== "online") {
       disconnect();
+      return;
     }
 
+    let cancelled = false;
+    setNbOfPlayer(0);
+    setStatut("waiting");
+    setServerState("waking");
+
+    wakeGameServer().then((awake) => {
+      if (cancelled) return;
+      setServerState(awake ? "ready" : "down");
+      if (awake) connect();
+    });
+
     return () => {
+      cancelled = true;
       disconnect();
     };
   }, [screen]);
@@ -361,11 +375,21 @@ function PowerFour() {
     return (
       <div className={styles.menu}>
         <h1 className={styles.title}>En ligne</h1>
-        <p className={styles.subtitle}>Crée ou rejoins une partie</p>
+        <p className={styles.subtitle} role="status">
+          {serverState === "waking" &&
+            "Réveil du serveur de jeu… (jusqu'à une minute)"}
+          {serverState === "down" &&
+            "Serveur de jeu injoignable, réessaie dans un instant"}
+          {serverState === "ready" && "Crée ou rejoins une partie"}
+        </p>
 
         <div className={styles.buttons}>
           {/* Créer un salon */}
-          <button className={styles.modeButton} onClick={createRoom}>
+          <button
+            className={styles.modeButton}
+            onClick={createRoom}
+            disabled={serverState !== "ready"}
+          >
             <span className={styles.modeLabel}>Créer un salon</span>
             <span className={styles.modeHint}>tu seras l'hôte</span>
           </button>
@@ -383,7 +407,11 @@ function PowerFour() {
                   if (event.key === "Enter") joinRoom();
                 }}
               />
-              <button className={styles.playButton} onClick={joinRoom}>
+              <button
+                className={styles.playButton}
+                onClick={joinRoom}
+                disabled={serverState !== "ready"}
+              >
                 Rejoindre
               </button>
             </div>

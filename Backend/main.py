@@ -1,10 +1,60 @@
 import asyncio
-import websockets
-import uuid
+import collections
+import http
 import json
+import os
+import secrets
+import signal
+import time
+import uuid
+
+import websockets
+from websockets.asyncio.server import serve
+
+import morpion
+
+# ============================================================
+# Configuration : variables d'environnement, valeurs locales par défaut
+# ============================================================
+
+# "localhost" en local ; chez l'hébergeur, HOST=0.0.0.0 et PORT fourni.
+HOST = os.environ.get("HOST", "localhost")
+PORT = int(os.environ.get("PORT", "8765"))
+
+# Sites autorisés à ouvrir une connexion depuis un navigateur (en-tête
+# Origin) : un autre site ne peut pas utiliser le serveur à l'insu de ses
+# visiteurs. None accepte les clients sans en-tête Origin (scripts,
+# tests) : un navigateur en envoie toujours un.
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        "ALLOWED_ORIGINS",
+        "http://localhost:3001,http://127.0.0.1:3001"
+    ).split(",")
+    if origin.strip() != ""
+] + [None]
+
+MAX_CLIENTS = 200  # connexions simultanées au maximum
+MAX_MESSAGE_SIZE = 4096  # octets : nos messages en font quelques dizaines
+MAX_MESSAGES_PER_SECOND = 20  # au-delà, le client est déconnecté
+
+GAMES = ("powerfour", "morpion")
 
 users = []
 rooms = []
+
+
+# Code de room aléatoire à 4 chiffres, unique parmi les rooms ouvertes.
+# (Calculé avant à partir de len(rooms) : dès qu'une room était supprimée,
+# le code suivant pouvait être celui d'une room encore ouverte.)
+def newRoomCode():
+    usedCodes = {room["id"] for room in rooms}
+
+    while True:
+        code = f"{secrets.randbelow(10000):04d}"
+
+        if code not in usedCodes:
+            return code
 
 
 async def sendMessage(userId, message):
@@ -65,6 +115,81 @@ def getRoomOfUser(userId):
     return result
 
 
+# Même chose, mais seulement si la room est une partie du jeu demandé
+# (un message du Puissance 4 ne doit pas agir sur une room de Morpion).
+def getGameRoomOfUser(userId, game):
+    room = getRoomOfUser(userId)
+
+    if room is None or room.get("game", "powerfour") != game:
+        return None
+
+    return room
+
+
+# ---------- Morpion : le serveur envoie l'état complet ----------
+
+# Vue de la partie pour un joueur : son symbole, son rôle, et tout ce qu'il
+# faut pour afficher le plateau. Envoyer l'état complet (et pas seulement
+# le dernier coup) garde les deux écrans synchronisés quoi qu'il arrive.
+def morpionView(room, role):
+    game = room["morpion"]
+
+    return {
+        "type": "morpionState",
+        "roomId": room["id"],
+        "role": role,
+        "you": morpion.MARKS[role],
+        "opponent": len(room["players"]) == 2,
+        "status": room["status"],  # waiting, playing ou finished
+        "board": game["board"],
+        "turn": game["turn"],
+        "winner": game["winner"],
+        "line": game["line"],
+        "scores": game["scores"],
+        "round": game["round"],
+    }
+
+
+# Envoie à chaque joueur de la room sa propre vue de la partie.
+# `notice` signale un événement à afficher (adversaire arrivé ou parti).
+async def sendMorpionState(room, notice=None):
+    for role, playerId in room["players"].items():
+        view = morpionView(room, role)
+
+        if notice is not None:
+            view["notice"] = notice
+
+        await sendMessage(playerId, json.dumps(view))
+
+
+async def sendMorpionError(userId, reason):
+    await sendMessage(
+        userId,
+        json.dumps({"type": "morpionError", "reason": reason})
+    )
+
+
+# Un joueur quitte une room de Morpion : celui qui reste devient l'hôte
+# (il joue X), la série repart de zéro et il attend un nouvel adversaire.
+# Renvoie False si la room est vide et doit être supprimée.
+async def morpionPlayerLeaving(room, userId):
+    remainingIds = [
+        playerId for playerId in room["players"].values()
+        if playerId != userId
+    ]
+
+    if len(remainingIds) == 0:
+        return False
+
+    room["players"] = {"admin": remainingIds[0]}
+    room["status"] = "waiting"
+    room["morpion"] = morpion.newGame()
+
+    await sendMorpionState(room, "opponentLeft")
+
+    return True
+
+
 # Gère le départ d'un joueur d'une room (déconnexion OU leave volontaire) :
 # promotion de l'admin, retour en "waiting", notification de l'autre joueur,
 # suppression de la room si elle devient vide.
@@ -76,6 +201,15 @@ async def handlePlayerLeaving(userId):
 
     for room in rooms:
         players = room["players"]
+
+        if room.get("game") == "morpion":
+            if userId not in players.values():
+                remainingRooms.append(room)
+
+            elif await morpionPlayerLeaving(room, userId):
+                remainingRooms.append(room)
+
+            continue
 
         if players.get("admin") == userId:
 
@@ -163,8 +297,23 @@ async def handler(client):
         })
     )
 
+    # Horodatage des messages de la dernière seconde (limite de débit).
+    recentMessages = collections.deque()
+
     try:
         async for message in client:
+            # Un client qui inonde le serveur est déconnecté (1008 = violation
+            # de politique) : protège la boucle commune à tous les joueurs.
+            now = time.monotonic()
+            recentMessages.append(now)
+
+            while now - recentMessages[0] > 1:
+                recentMessages.popleft()
+
+            if len(recentMessages) > MAX_MESSAGES_PER_SECOND:
+                await client.close(1008, "Too many messages")
+                break
+
             # Un message non-JSON ne doit pas faire tomber la connexion serveur.
             try:
                 data = json.loads(message)
@@ -172,7 +321,9 @@ async def handler(client):
                 await client.close()
                 continue
 
-            if "type" not in data:
+            # Un JSON valide mais qui n'est pas un objet ("type", [1, 2]...)
+            # ferait planter les tests ci-dessous : on le refuse aussi.
+            if not isinstance(data, dict) or "type" not in data:
                 await client.close()
                 continue
 
@@ -181,7 +332,7 @@ async def handler(client):
                 case "room":
 
                     if (
-                        "room" not in data
+                        not isinstance(data.get("room"), dict)
                         or "type" not in data["room"]
                         or "id" not in data["room"]
                     ):
@@ -189,6 +340,19 @@ async def handler(client):
                         continue
 
                     room = data["room"]
+
+                    # Jeu de la room : Puissance 4 par défaut (ancien protocole).
+                    game = room.get("game", "powerfour")
+
+                    if game not in GAMES:
+                        await sendMessage(
+                            userId,
+                            json.dumps({
+                                "result": False,
+                                "reason": "Unknown game"
+                            })
+                        )
+                        continue
 
                     if room["type"] == "create":
 
@@ -213,11 +377,38 @@ async def handler(client):
                                 })
                             )
 
-                        else:
-                            code = f"{len(rooms):04d}"
+                        elif game == "morpion":
+                            code = newRoomCode()
 
                             newRoom = {
                                 "id": code,
+                                "game": "morpion",
+                                "players": {
+                                    "admin": userId
+                                },
+                                "status": "waiting",
+                                "morpion": morpion.newGame()
+                            }
+
+                            rooms.append(newRoom)
+
+                            await sendMessage(
+                                userId,
+                                json.dumps({
+                                    "role": "admin",
+                                    "result": True,
+                                    "roomId": code
+                                })
+                            )
+
+                            await sendMorpionState(newRoom)
+
+                        else:
+                            code = newRoomCode()
+
+                            newRoom = {
+                                "id": code,
+                                "game": "powerfour",
                                 "players": {
                                     "admin": userId
                                 },
@@ -259,8 +450,11 @@ async def handler(client):
                         while index < len(rooms) and not result:
                             existingRoom = rooms[index]
 
+                            # Même code ET même jeu : un code de Morpion ne
+                            # permet pas d'entrer dans une partie de Puissance 4.
                             if (
                                 existingRoom["id"] == room["id"]
+                                and existingRoom.get("game", "powerfour") == game
                                 and len(existingRoom["players"]) < 2
                             ):
                                 existingRoom["players"]["user"] = userId
@@ -269,7 +463,24 @@ async def handler(client):
 
                             index += 1
 
-                        if result:
+                        if result and game == "morpion":
+                            # Deux joueurs : la série démarre tout de suite,
+                            # X (l'hôte) commence la première manche.
+                            joinedRoom["status"] = "playing"
+                            joinedRoom["morpion"] = morpion.newGame()
+
+                            await sendMessage(
+                                userId,
+                                json.dumps({
+                                    "role": "user",
+                                    "result": True,
+                                    "roomId": joinedRoom["id"]
+                                })
+                            )
+
+                            await sendMorpionState(joinedRoom, "opponentJoined")
+
+                        elif result:
                             await sendMessage(
                                 userId,
                                 json.dumps({
@@ -337,7 +548,7 @@ async def handler(client):
 
                         # Seul l'admin peut attribuer les couleurs, et uniquement
                         # hors partie (waiting ou ready).
-                        currentRoom = getRoomOfUser(userId)
+                        currentRoom = getGameRoomOfUser(userId, "powerfour")
 
                         if (
                             currentRoom is None
@@ -409,7 +620,7 @@ async def handler(client):
 
                         # Seul l'admin peut lancer (ou relancer) la partie,
                         # et seulement si la room est complète.
-                        currentRoom = getRoomOfUser(userId)
+                        currentRoom = getGameRoomOfUser(userId, "powerfour")
 
                         if (
                             currentRoom is None
@@ -450,7 +661,7 @@ async def handler(client):
                         # de son côté) : la room repasse en "ready" pour permettre
                         # le changement de couleurs et la relance.
                         # Idempotent : les deux joueurs peuvent l'envoyer.
-                        currentRoom = getRoomOfUser(userId)
+                        currentRoom = getGameRoomOfUser(userId, "powerfour")
 
                         if currentRoom is None:
                             continue
@@ -462,7 +673,7 @@ async def handler(client):
                     elif data["instruction"] == "move":
 
                         # Un coup = juste un numéro de colonne.
-                        currentRoom = getRoomOfUser(userId)
+                        currentRoom = getGameRoomOfUser(userId, "powerfour")
 
                         if currentRoom is None:
                             continue
@@ -500,6 +711,65 @@ async def handler(client):
                             })
                         )
 
+                case "morpion":
+
+                    # Coup ou manche suivante dans une partie de Morpion.
+                    currentRoom = getGameRoomOfUser(userId, "morpion")
+
+                    if currentRoom is None:
+                        await sendMorpionError(userId, "notInRoom")
+                        continue
+
+                    morpionGame = currentRoom["morpion"]
+                    role = (
+                        "admin"
+                        if currentRoom["players"].get("admin") == userId
+                        else "user"
+                    )
+                    action = data.get("action")
+
+                    if action == "move":
+
+                        if currentRoom["status"] != "playing":
+                            reason = "notPlaying"
+                        else:
+                            reason = morpion.playMove(
+                                morpionGame,
+                                morpion.MARKS[role],
+                                data.get("cell")
+                            )
+
+                        if reason is not None:
+                            # Coup refusé : on prévient le joueur et on lui
+                            # renvoie l'état réel pour resynchroniser son écran.
+                            await sendMorpionError(userId, reason)
+                            await sendMessage(
+                                userId,
+                                json.dumps(morpionView(currentRoom, role))
+                            )
+                            continue
+
+                        if morpionGame["winner"] is not None:
+                            currentRoom["status"] = "finished"
+
+                        await sendMorpionState(currentRoom)
+
+                    elif action == "rematch":
+
+                        # Manche suivante : seulement une fois la manche finie,
+                        # sinon un joueur pourrait effacer une partie perdue.
+                        if currentRoom["status"] != "finished":
+                            await sendMorpionError(userId, "roundNotOver")
+                            continue
+
+                        morpion.startNextRound(morpionGame)
+                        currentRoom["status"] = "playing"
+
+                        await sendMorpionState(currentRoom)
+
+                    else:
+                        await sendMorpionError(userId, "unknownAction")
+
                 case _:
                     await client.close()
 
@@ -515,19 +785,59 @@ async def handler(client):
         await removeUser(userId)
 
 
+# Requêtes HTTP reçues avant l'ouverture d'un WebSocket.
+# - /healthz : l'hébergeur vérifie que le serveur répond ; le site l'appelle
+#   aussi pour réveiller le serveur s'il est en veille.
+# - Au-delà de MAX_CLIENTS connexions, on refuse poliment (503).
+def processRequest(connection, request):
+    if request.path == "/healthz":
+        response = connection.respond(http.HTTPStatus.OK, "OK\n")
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        return response
+
+    if len(users) >= MAX_CLIENTS:
+        return connection.respond(
+            http.HTTPStatus.SERVICE_UNAVAILABLE,
+            "Server is full\n"
+        )
+
+    return None
+
+
+# Serveur configuré (utilisé aussi par les tests, sur un port libre).
+def createServer(host, port):
+    return serve(
+        handler,
+        host,
+        port,
+        process_request=processRequest,
+        origins=ALLOWED_ORIGINS,
+        max_size=MAX_MESSAGE_SIZE,
+    )
+
+
 async def main():
+    async with createServer(HOST, PORT) as server:
+        # L'hébergeur envoie SIGTERM avant d'arrêter ou de redéployer le
+        # serveur : on ferme proprement les connexions au lieu de les couper.
+        # (Pas de signaux Unix sous Windows : on s'en passe en local.)
+        try:
+            asyncio.get_running_loop().add_signal_handler(
+                signal.SIGTERM,
+                server.close
+            )
+        except NotImplementedError:
+            pass
+
+        print(f"Serveur lancé sur ws://{HOST}:{PORT}", flush=True)
+
+        await server.wait_closed()
+
+    print("Arrêt du serveur...", flush=True)
+
+
+if __name__ == "__main__":
     try:
-        async with websockets.serve(
-            handler,
-            "localhost",
-            8765
-        ):
-            print("Serveur lancé sur ws://localhost:8765")
-
-            await asyncio.Future()
-
-    except asyncio.CancelledError:
+        asyncio.run(main())
+    except KeyboardInterrupt:
         print("Arrêt du serveur...")
-
-
-asyncio.run(main())

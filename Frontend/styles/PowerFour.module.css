@@ -341,14 +341,20 @@
     box-shadow 0.15s ease;
 }
 
-.playButton:hover {
+.playButton:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
 }
 
-.playButton:active {
+.playButton:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* Serveur de jeu pas encore prêt (réveil en cours) */
+.playButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 /* ---------- Mode en ligne : salon ---------- */
